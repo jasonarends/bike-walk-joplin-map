@@ -19,7 +19,23 @@ const DATA_SOURCES = {
 };
 
 // ---- Supabase client ----
-const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const db = window.supabase?.createClient(SUPABASE_URL, SUPABASE_KEY) ?? null;
+
+const LOAD_TIMEOUT_MS = 15000;
+const LOCAL_DATA = {
+  bikeFacilities: 'data/bike_facilities.geojson',
+  schools: 'data/joplin_schools.geojson',
+};
+
+const LAYER_UI = {
+  points:  { stat: 'stat-jatso',  toggle: 'toggle-points' },
+  lines:   { stat: 'stat-routes', toggle: 'toggle-lines' },
+  infra:   { stat: 'stat-infra',  toggle: 'toggle-infra' },
+  bwj:     { stat: 'stat-bwj',    toggle: 'toggle-bwj' },
+  schools: { toggle: 'toggle-schools' },
+};
+
+const layerState = {};
 
 // ---- Map ----
 const JOPLIN = [37.0842, -94.5133];
@@ -95,20 +111,24 @@ function makePopup(typeLabel, typeClass, body, badges = []) {
 }
 
 // ---- Load JATSO layers ----
+function trackLayer(key, label, loader) {
+  setLayerState(key, 'loading');
+  return loader().then(
+    count => { setLayerState(key, 'ready', count); },
+    err => {
+      console.warn(`Failed to load ${label}:`, err);
+      setLayerState(key, 'unavailable');
+    },
+  ).then(updateSourceStatus);
+}
+
 async function loadAllLayers() {
-  const results = await Promise.allSettled([
-    loadJatsoPoints(),
-    loadJatsoLines(),
-    loadCityBikeLanes(),
+  await Promise.all([
+    trackLayer('points', 'JATSO reports', loadJatsoPoints),
+    trackLayer('lines', 'JATSO routes', loadJatsoLines),
+    trackLayer('infra', 'city bike lanes', loadCityBikeLanes),
   ]);
   hideLoading();
-  updateStats();
-  const names = ['JATSO reports', 'JATSO routes', 'city bike lanes'];
-  results.forEach((r,i) => {
-    if (r.status === 'rejected') {
-      console.warn(`Failed to load ${names[i]}:`, r.reason);
-    }
-  });
 }
 
 async function loadJatsoPoints() {
@@ -142,19 +162,42 @@ async function loadJatsoLines() {
   return data.features.length;
 }
 
+/** Fetches bike lane features from the committed file, falling back to the live city service. */
+async function fetchBikeFacilities() {
+  try {
+    const gj = await fetchGeoJSON(LOCAL_DATA.bikeFacilities);
+    if (Array.isArray(gj.features)) {
+      return {
+        sidewalk: gj.features.filter(f => f.properties?._layer !== 'road'),
+        road:     gj.features.filter(f => f.properties?._layer === 'road'),
+      };
+    }
+  } catch { /* fall through to the live source */ }
+  const [sidewalk, road] = await Promise.all([
+    fetchGeoJSON(DATA_SOURCES.cityBikeLanesSidewalk),
+    fetchGeoJSON(DATA_SOURCES.cityBikeLanesRoad),
+  ]);
+  return { sidewalk: sidewalk.features || [], road: road.features || [] };
+}
+
+/** Fetches a committed GeoJSON file, falling back to the live URL. */
+async function fetchLocalOrRemote(localPath, remoteUrl) {
+  try {
+    return await fetchGeoJSON(localPath);
+  } catch { /* fall through to the live source */ }
+  return fetchGeoJSON(remoteUrl);
+}
+
 // ---- City of Joplin bike infrastructure (2024) ----
 // Sublayer 0: lanes on sidewalks + off-street trails (Frisco, Turkey Creek, MSSU, Wild Cat, Mercy Park)
 // Sublayer 1: on-street painted lanes (Broadway, Main, Zora, Connecticut, etc.)
 // Loaded as one combined "infra" group so the existing toggle/stat ("Bike Facilities") still works.
 async function loadCityBikeLanes() {
-  const [sidewalk, road] = await Promise.all([
-    fetchGeoJSON(DATA_SOURCES.cityBikeLanesSidewalk),
-    fetchGeoJSON(DATA_SOURCES.cityBikeLanesRoad),
-  ]);
+  const { sidewalk, road } = await fetchBikeFacilities();
   const group = L.featureGroup();
 
   // Sidewalk sublayer — includes trails. Trail features have "Trail" in StreetName.
-  (sidewalk.features || []).forEach(f => {
+  sidewalk.forEach(f => {
     if (!f.geometry) return;
     const coords = geoJsonCoordsToLatLng(f.geometry);
     if (!coords) return;
@@ -175,7 +218,7 @@ async function loadCityBikeLanes() {
   });
 
   // Road sublayer — on-street painted lanes. Uses RoadName, not StreetName.
-  (road.features || []).forEach(f => {
+  road.forEach(f => {
     if (!f.geometry) return;
     const coords = geoJsonCoordsToLatLng(f.geometry);
     if (!coords) return;
@@ -188,24 +231,26 @@ async function loadCityBikeLanes() {
   });
 
   layerGroups.infra = group.addTo(map);
-  return (sidewalk.features?.length || 0) + (road.features?.length || 0);
+  return sidewalk.length + road.length;
 }
 
 // ---- Load BWJ community reports from Supabase ----
 async function loadBwjReports() {
-  try {
-    const { data, error } = await db.from('reports').select('*').order('created_at', { ascending: false });
+  setReportingState('checking');
+  await trackLayer('bwj', 'BWJ reports', async () => {
+    if (!db) throw new Error('Supabase client unavailable');
+    const { data, error } = await withTimeout(
+      db.from('reports').select('*').order('created_at', { ascending: false }),
+      LOAD_TIMEOUT_MS,
+    );
     if (error) throw error;
 
     if (!layerGroups.bwj) layerGroups.bwj = L.featureGroup().addTo(map);
-
     data.forEach(row => renderBwjReport(row, layerGroups.bwj));
-
     bwjCount = data.length;
-    updateBwjStat();
-  } catch (err) {
-    console.error('Could not load BWJ reports:', err);
-  }
+    return data.length;
+  });
+  setReportingState(layerState.bwj === 'ready' ? 'ready' : 'unavailable');
 }
 
 function renderBwjReport(row, group) {
@@ -636,8 +681,7 @@ async function loadSchools() {
   if (layerGroups.schools) { layerGroups.schools.addTo(map); layerGroups.schoolZones?.addTo(map); return; }
   showToast('Loading schools…', 'info');
   try {
-    const res  = await fetch(DATA_SOURCES.schools);
-    const data = await res.json();
+    const data = await fetchLocalOrRemote(LOCAL_DATA.schools, DATA_SOURCES.schools);
     const group = L.featureGroup();
     const zones = L.featureGroup();
 
@@ -671,7 +715,7 @@ async function loadSchools() {
   } catch (err) {
     console.error('Schools failed:', err);
     showToast('Could not load school data', 'error');
-    const t = document.getElementById('toggle-schools'); if (t) t.checked = false;
+    setLayerState('schools', 'unavailable');
   }
 }
 
@@ -805,16 +849,76 @@ function initLayerToggles() {
 }
 
 // ---- Stats ----
-function updateStats() {
-  countUp('stat-jatso',  layerGroups.points?.getLayers().length ?? 0);
-  countUp('stat-routes', layerGroups.lines?.getLayers().length  ?? 0);
-  countUp('stat-infra',  layerGroups.infra?.getLayers().length  ?? 0);
-  updateBwjStat();
+function setLayerState(key, state, count = 0) {
+  layerState[key] = state;
+  const ui = LAYER_UI[key];
+  const stat = ui.stat && document.getElementById(ui.stat);
+  const valueEl = stat?.querySelector('.stat-value');
+  const toggle = document.getElementById(ui.toggle);
+  const item = toggle?.closest('.layer-item');
+
+  stat?.classList.toggle('is-unavailable', state === 'unavailable');
+  item?.classList.toggle('is-unavailable', state === 'unavailable');
+  item?.querySelector('.layer-status')?.remove();
+
+  if (state === 'loading' && valueEl) valueEl.textContent = 'Loading…';
+  if (state === 'ready' && ui.stat) countUp(ui.stat, count);
+  if (state === 'unavailable') {
+    if (valueEl) valueEl.textContent = 'Unavailable';
+    stat?.setAttribute('title', 'This layer could not be loaded. Reload the page to try again.');
+    if (toggle) { toggle.checked = false; toggle.disabled = true; }
+    const status = document.createElement('span');
+    status.className = 'layer-status';
+    status.textContent = 'Unavailable: could not load';
+    item?.querySelector('.layer-desc')?.after(status);
+  }
 }
+
+function updateSourceStatus() {
+  const states = [layerState.points, layerState.lines];
+  const failed = states.filter(s => s === 'unavailable').length;
+  const pending = states.some(s => s !== 'ready' && s !== 'unavailable');
+  const el = document.getElementById('stat-live');
+  if (!el || pending) return;
+  el.classList.toggle('is-unavailable', failed > 0);
+  el.querySelector('.stat-label').textContent = failed === 0 ? 'Live · JATSO / Crafton Tull'
+    : failed === 1 ? 'JATSO feed partly unavailable'
+    : 'JATSO feed unavailable';
+}
+
 function updateBwjStat() {
   const el = document.querySelector('#stat-bwj .stat-value');
-  if (el) el.textContent = bwjCount;
+  if (el && layerState.bwj === 'ready') el.textContent = bwjCount;
 }
+
+function setReportingState(state) {
+  const note = document.getElementById('report-note');
+  const messages = {
+    checking: 'Checking whether reports can be saved…',
+    unavailable: 'Reporting is unavailable right now: community reports could not be reached, so a new report could not be saved. Try again later.',
+  };
+  const blocked = state !== 'ready';
+  ['add-btn', 'gps-report-btn'].forEach(id => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    btn.disabled = blocked;
+    if (blocked) btn.setAttribute('aria-describedby', 'report-note');
+    else btn.removeAttribute('aria-describedby');
+  });
+  if (note) {
+    note.hidden = !blocked;
+    note.textContent = messages[state] || '';
+  }
+}
+
+function withTimeout(promise, ms) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`Timed out after ${ms} ms`)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 function countUp(id, target) {
   const el = document.querySelector(`#${id} .stat-value`);
   if (!el || target === 0) { if (el) el.textContent = '0'; return; }
@@ -843,7 +947,7 @@ function geoJsonCoordsToLatLng(geometry) {
 }
 
 async function fetchGeoJSON(url) {
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(LOAD_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 }

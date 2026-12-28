@@ -107,6 +107,9 @@ html, body {
   background: var(--blue); flex-shrink: 0;
   animation: pulse-dot 2.5s ease infinite;
 }
+.stat-item.is-unavailable .stat-value { color: #fbbf24; font-size: 13px; }
+.stat-item.is-unavailable .stat-value::before { content: '\26A0\FE0E'; margin-right: 4px; }
+#stat-live.is-unavailable .stat-live-indicator { background: #fbbf24; animation: none; }
 @keyframes pulse-dot { 0%,100% { opacity:1; } 50% { opacity:.3; } }
 
 /* ---- Map ---- */
@@ -291,6 +294,12 @@ body.drawing-mode #map { cursor: crosshair !important; }
 .layer-name { display: block; font-size: 12px; color: var(--text-on-dark); font-weight: 500; }
 .layer-desc { display: block; font-size: 10px; color: var(--text-muted); }
 
+.layer-status { display: block; font-size: 10px; font-weight: 600; color: #fbbf24; }
+.layer-status::before { content: '\26A0\FE0E'; margin-right: 4px; }
+.layer-item.is-unavailable .layer-swatch,
+.layer-item.is-unavailable .layer-name { opacity: 0.6; }
+.toggle-switch:has(input:disabled) { cursor: not-allowed; opacity: 0.4; }
+
 /* Toggle Switch */
 .toggle-switch { position: relative; width: 34px; height: 18px; flex-shrink: 0; cursor: pointer; }
 .toggle-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
@@ -360,6 +369,22 @@ body.drawing-mode #map { cursor: crosshair !important; }
 }
 .report-fab:active { transform: translateX(-50%) scale(0.98); }
 .report-fab.hidden { opacity: 0; pointer-events: none; }
+
+.report-fab:disabled {
+  background: #5b6b78; color: #e5e9ec; cursor: not-allowed; box-shadow: none;
+}
+.report-fab:disabled:hover { background: #5b6b78; transform: translateX(-50%); box-shadow: none; }
+.report-note {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: 78px;
+  width: min(420px, calc(100% - 32px)); z-index: 900;
+  background: var(--panel-bg); color: var(--text-on-dark);
+  border: 1px solid #fbbf24; border-radius: var(--radius-sm);
+  padding: 8px 12px; font-size: 12px; line-height: 1.4; text-align: center;
+}
+.report-note[hidden] { display: none; }
+@media (pointer: coarse), (max-width: 640px) {
+  .report-note { bottom: 112px; }
+}
 
 /* GPS "Report Here" FAB — only shown on touch / mobile devices */
 .gps-fab { display: none; background: var(--green, #1cc760); color: #fff; }

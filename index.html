@@ -38,31 +38,31 @@
     <div class="stats-inner">
       <div class="stat-item" id="stat-jatso">
         <span class="stat-dot" style="background:#8b6fb3"></span>
-        <span class="stat-value">–</span>
+        <span class="stat-value">Loading…</span>
         <span class="stat-label">JATSO reports</span>
       </div>
       <div class="stat-divider"></div>
       <div class="stat-item" id="stat-routes">
         <span class="stat-dot" style="background:#7c5cbf"></span>
-        <span class="stat-value">–</span>
+        <span class="stat-value">Loading…</span>
         <span class="stat-label">route suggestions</span>
       </div>
       <div class="stat-divider"></div>
       <div class="stat-item" id="stat-infra">
         <span class="stat-dot" style="background:#1cc760"></span>
-        <span class="stat-value">–</span>
+        <span class="stat-value">Loading…</span>
         <span class="stat-label">bike facilities</span>
       </div>
       <div class="stat-divider"></div>
       <div class="stat-item" id="stat-bwj">
         <span class="stat-dot" style="background:#f5a623"></span>
-        <span class="stat-value">0</span>
+        <span class="stat-value">Loading…</span>
         <span class="stat-label">community reports</span>
       </div>
       <div class="stat-divider"></div>
-      <div class="stat-item">
+      <div class="stat-item" id="stat-live">
         <span class="stat-live-indicator"></span>
-        <span class="stat-label">Live · JATSO / Crafton Tull</span>
+        <span class="stat-label">Connecting to JATSO…</span>
       </div>
     </div>
   </div>
@@ -187,6 +187,8 @@
     </svg>
     <span>Report Here</span>
   </button>
+
+  <div id="report-note" class="report-note" role="status" hidden></div>
 
   <!-- Add to Map FAB -->
   <button id="add-btn" class="report-fab">
