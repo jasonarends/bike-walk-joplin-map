@@ -5,3 +5,6 @@ Thumbs.db
 # Local reference folders — not deployed
 Branding/
 joplin_crash/
+
+# Python bytecode
+__pycache__/

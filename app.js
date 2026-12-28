@@ -652,53 +652,6 @@ function initPhotoUpload() {
   }
 }
 
-// ---- Strava heatmap layer (local cached tiles) ----
-// Tiles are downloaded via scripts/download_strava_tiles.py and committed to the repo.
-// The layer is enabled automatically once tiles/strava/ is populated.
-// Opacity is kept low so the heatmap overlays without overwhelming the base map.
-
-// Tiles are 512×512 @2x PNGs saved as {z}/{x}/{y}.png
-// tileSize:512 + zoomOffset:-1 tells Leaflet to treat each tile as covering
-// a 512px slot, so zoom levels align correctly with the rest of the map.
-const STRAVA_TILE_PATH = 'tiles/strava/{z}/{x}/{y}.png';
-
-async function initStravaLayer() {
-  // Check if tiles exist by probing a known central tile (z13 over Joplin)
-  // lon=-94.51 lat=37.08 → tile x=1943 y=3185 at z=13
-  const probePath = 'tiles/strava/13/1943/3185.png';
-  try {
-    const res = await fetch(probePath, { method: 'HEAD' });
-    if (res.ok) {
-      enableStravaToggle();
-    }
-  } catch {
-    // Tiles not present — toggle stays disabled
-  }
-}
-
-function enableStravaToggle() {
-  const toggle = document.getElementById('toggle-strava');
-  const badge  = document.getElementById('strava-badge');
-  if (toggle) toggle.disabled = false;
-  if (badge)  { badge.textContent = 'Ready'; badge.classList.add('ready'); }
-}
-
-function addStravaLayer() {
-  if (layerGroups.strava) { layerGroups.strava.addTo(map); return; }
-  layerGroups.strava = L.tileLayer(STRAVA_TILE_PATH, {
-    minZoom:    12,
-    maxZoom:    16,
-    tileSize:   512,   // tiles are 512×512 (@2x)
-    zoomOffset: -1,    // compensate so zoom levels align with the base map
-    opacity:    0.7,
-    errorTileUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
-  }).addTo(map);
-}
-
-function removeStravaLayer() {
-  if (layerGroups.strava) map.removeLayer(layerGroups.strava);
-}
-
 // ---- Schools layer ----
 let schoolsLoad = null;
 
@@ -867,9 +820,6 @@ function initLayerToggles() {
   document.getElementById('toggle-crashes')?.addEventListener('change', e => {
     e.target.checked ? loadCrashes() : removeCrashes();
   });
-  document.getElementById('toggle-strava')?.addEventListener('change', e => {
-    e.target.checked ? addStravaLayer() : removeStravaLayer();
-  });
   document.getElementById('layer-panel-toggle')?.addEventListener('click', () => {
     document.getElementById('layer-panel').classList.add('collapsed');
     document.getElementById('layer-panel-open').style.display = 'flex';
@@ -995,6 +945,5 @@ document.addEventListener('DOMContentLoaded', () => {
   initMetaPanel();
   initMobileReport();
   initModal();
-  initStravaLayer();  // probe for tiles, enables toggle if present
   initCrashLayer();   // probe for data/crashes.geojson, shows toggle if present
 });

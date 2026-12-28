@@ -317,27 +317,6 @@ body.drawing-mode #map { cursor: crosshair !important; }
 .toggle-switch input:checked + .toggle-slider { background: var(--blue); }
 .toggle-switch input:checked + .toggle-slider::after { transform: translateX(16px); }
 
-.swatch-strava {
-  width: 11px; height: 11px; border-radius: 3px; flex-shrink: 0;
-  background: linear-gradient(135deg, #fc4c02 0%, #ff8c00 100%);
-}
-
-.badge-tiles {
-  display: inline-block;
-  font-size: 9px; font-weight: 700;
-  background: rgba(255,255,255,0.08);
-  color: var(--text-muted);
-  padding: 1px 5px; border-radius: 99px;
-  letter-spacing: 0.04em; vertical-align: middle; margin-left: 4px;
-}
-.badge-tiles.ready {
-  background: rgba(19,112,175,0.15);
-  color: var(--blue-light);
-}
-
-/* Strava item dims when tiles not yet downloaded */
-#strava-layer-item:has(input:disabled) { opacity: 0.55; }
-
 .layer-panel-fab {
   position: fixed; top: calc(var(--chrome-h) + 12px); right: 12px;
   background: var(--panel-bg); border: 1px solid var(--panel-border);
