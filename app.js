@@ -32,7 +32,7 @@ const LAYER_UI = {
   lines:   { stat: 'stat-routes', toggle: 'toggle-lines' },
   infra:   { stat: 'stat-infra',  toggle: 'toggle-infra' },
   bwj:     { stat: 'stat-bwj',    toggle: 'toggle-bwj' },
-  schools: { toggle: 'toggle-schools' },
+  schools: { toggle: 'toggle-schools', retryable: true },
 };
 
 const layerState = {};
@@ -123,12 +123,21 @@ function trackLayer(key, label, loader) {
 }
 
 async function loadAllLayers() {
-  await Promise.all([
+  await Promise.race([
     trackLayer('points', 'JATSO reports', loadJatsoPoints),
     trackLayer('lines', 'JATSO routes', loadJatsoLines),
     trackLayer('infra', 'city bike lanes', loadCityBikeLanes),
   ]);
   hideLoading();
+}
+
+function isLayerWanted(key) {
+  return document.getElementById(LAYER_UI[key].toggle)?.checked ?? true;
+}
+
+function showLayer(key, group) {
+  layerGroups[key] = group;
+  if (isLayerWanted(key)) group.addTo(map);
 }
 
 async function loadJatsoPoints() {
@@ -142,7 +151,7 @@ async function loadJatsoPoints() {
       .bindPopup(makePopup('JATSO Community Report', 'type-jatso', comment, ['Official input']), { maxWidth: 280 })
       .addTo(group);
   });
-  layerGroups.points = group.addTo(map);
+  showLayer('points', group);
   return data.features.length;
 }
 
@@ -158,34 +167,35 @@ async function loadJatsoLines() {
       .bindPopup(makePopup('JATSO Route Suggestion', 'type-jatso', comment, ['Route input']), { maxWidth: 280 })
       .addTo(group);
   });
-  layerGroups.lines = group.addTo(map);
+  showLayer('lines', group);
   return data.features.length;
 }
 
-/** Fetches bike lane features from the committed file, falling back to the live city service. */
-async function fetchBikeFacilities() {
+/** Fetches a committed GeoJSON file, falling back to fetchLive when it is missing, invalid or empty. */
+async function fetchLocalOrLive(localPath, fetchLive) {
   try {
-    const gj = await fetchGeoJSON(LOCAL_DATA.bikeFacilities);
-    if (Array.isArray(gj.features)) {
-      return {
-        sidewalk: gj.features.filter(f => f.properties?._layer !== 'road'),
-        road:     gj.features.filter(f => f.properties?._layer === 'road'),
-      };
-    }
-  } catch { /* fall through to the live source */ }
+    return requireFeatures(await fetchGeoJSON(localPath));
+  } catch (err) {
+    console.warn(`Could not use ${localPath}; trying the live source:`, err);
+  }
+  return requireFeatures(await fetchLive());
+}
+
+function requireFeatures(collection) {
+  if (!collection.features.length) throw new Error('No features returned');
+  return collection;
+}
+
+/** Fetches both live bike lane sublayers as one collection, tagged like the committed file. */
+async function fetchLiveBikeLanes() {
   const [sidewalk, road] = await Promise.all([
     fetchGeoJSON(DATA_SOURCES.cityBikeLanesSidewalk),
     fetchGeoJSON(DATA_SOURCES.cityBikeLanesRoad),
   ]);
-  return { sidewalk: sidewalk.features || [], road: road.features || [] };
-}
-
-/** Fetches a committed GeoJSON file, falling back to the live URL. */
-async function fetchLocalOrRemote(localPath, remoteUrl) {
-  try {
-    return await fetchGeoJSON(localPath);
-  } catch { /* fall through to the live source */ }
-  return fetchGeoJSON(remoteUrl);
+  const tag = (collection, _layer) => collection.features.map(
+    f => ({ ...f, properties: { ...f.properties, _layer } }),
+  );
+  return { features: [...tag(sidewalk, 'sidewalk'), ...tag(road, 'road')] };
 }
 
 // ---- City of Joplin bike infrastructure (2024) ----
@@ -193,7 +203,9 @@ async function fetchLocalOrRemote(localPath, remoteUrl) {
 // Sublayer 1: on-street painted lanes (Broadway, Main, Zora, Connecticut, etc.)
 // Loaded as one combined "infra" group so the existing toggle/stat ("Bike Facilities") still works.
 async function loadCityBikeLanes() {
-  const { sidewalk, road } = await fetchBikeFacilities();
+  const { features } = await fetchLocalOrLive(LOCAL_DATA.bikeFacilities, fetchLiveBikeLanes);
+  const sidewalk = features.filter(f => f.properties?._layer !== 'road');
+  const road     = features.filter(f => f.properties?._layer === 'road');
   const group = L.featureGroup();
 
   // Sidewalk sublayer — includes trails. Trail features have "Trail" in StreetName.
@@ -230,8 +242,8 @@ async function loadCityBikeLanes() {
       .addTo(group);
   });
 
-  layerGroups.infra = group.addTo(map);
-  return sidewalk.length + road.length;
+  showLayer('infra', group);
+  return features.length;
 }
 
 // ---- Load BWJ community reports from Supabase ----
@@ -239,18 +251,28 @@ async function loadBwjReports() {
   setReportingState('checking');
   await trackLayer('bwj', 'BWJ reports', async () => {
     if (!db) throw new Error('Supabase client unavailable');
-    const { data, error } = await withTimeout(
-      db.from('reports').select('*').order('created_at', { ascending: false }),
-      LOAD_TIMEOUT_MS,
-    );
+    const { data, error } = await db.from('reports').select('*')
+      .order('created_at', { ascending: false })
+      .abortSignal(AbortSignal.timeout(LOAD_TIMEOUT_MS));
     if (error) throw error;
 
-    if (!layerGroups.bwj) layerGroups.bwj = L.featureGroup().addTo(map);
-    data.forEach(row => renderBwjReport(row, layerGroups.bwj));
-    bwjCount = data.length;
-    return data.length;
+    const group = L.featureGroup();
+    bwjCount = data.filter(row => tryRenderBwjReport(row, group)).length;
+    showLayer('bwj', group);
+    return bwjCount;
   });
   setReportingState(layerState.bwj === 'ready' ? 'ready' : 'unavailable');
+}
+
+/** Returns true if the report was drawn; logs and skips a malformed report. */
+function tryRenderBwjReport(row, group) {
+  try {
+    renderBwjReport(row, group);
+    return true;
+  } catch (err) {
+    console.warn(`Skipped malformed report ${row.id}:`, err);
+    return false;
+  }
 }
 
 function renderBwjReport(row, group) {
@@ -587,7 +609,7 @@ async function uploadPhotoIfPresent() {
     return data?.publicUrl || null;
   } catch (err) {
     console.warn('Photo upload failed (bucket may not exist yet):', err);
-    showToast('Photo upload failed — report saved without photo', 'info');
+    showToast('Photo upload failed — report saved without photo', 'error');
     return null;
   }
 }
@@ -677,11 +699,18 @@ function removeStravaLayer() {
 }
 
 // ---- Schools layer ----
-async function loadSchools() {
-  if (layerGroups.schools) { layerGroups.schools.addTo(map); layerGroups.schoolZones?.addTo(map); return; }
+let schoolsLoad = null;
+
+function loadSchools() {
+  if (layerGroups.schools) { layerGroups.schools.addTo(map); layerGroups.schoolZones.addTo(map); return; }
+  schoolsLoad ??= fetchSchools().finally(() => { schoolsLoad = null; });
+}
+
+async function fetchSchools() {
+  setLayerState('schools', 'loading');
   showToast('Loading schools…', 'info');
   try {
-    const data = await fetchLocalOrRemote(LOCAL_DATA.schools, DATA_SOURCES.schools);
+    const data = await fetchLocalOrLive(LOCAL_DATA.schools, () => fetchGeoJSON(DATA_SOURCES.schools));
     const group = L.featureGroup();
     const zones = L.featureGroup();
 
@@ -709,9 +738,11 @@ async function loadSchools() {
         .addTo(group);
     });
 
-    layerGroups.schoolZones = zones.addTo(map);
-    layerGroups.schools     = group.addTo(map);
-    showToast(`Loaded ${(data.features || []).length} schools`, 'success');
+    layerGroups.schoolZones = zones;
+    if (isLayerWanted('schools')) zones.addTo(map);
+    showLayer('schools', group);
+    setLayerState('schools', 'ready');
+    showToast(`Loaded ${data.features.length} schools`, 'success');
   } catch (err) {
     console.error('Schools failed:', err);
     showToast('Could not load school data', 'error');
@@ -865,11 +896,10 @@ function setLayerState(key, state, count = 0) {
   if (state === 'ready' && ui.stat) countUp(ui.stat, count);
   if (state === 'unavailable') {
     if (valueEl) valueEl.textContent = 'Unavailable';
-    stat?.setAttribute('title', 'This layer could not be loaded. Reload the page to try again.');
-    if (toggle) { toggle.checked = false; toggle.disabled = true; }
+    if (toggle) { toggle.checked = false; toggle.disabled = !ui.retryable; }
     const status = document.createElement('span');
     status.className = 'layer-status';
-    status.textContent = 'Unavailable: could not load';
+    status.textContent = `Unavailable right now. ${ui.retryable ? 'Turn on' : 'Reload'} to retry.`;
     item?.querySelector('.layer-desc')?.after(status);
   }
 }
@@ -892,23 +922,18 @@ function updateBwjStat() {
 }
 
 function setReportingState(state) {
-  const unavailable = state === 'unavailable';
+  const messages = {
+    checking: 'Checking if reports can be saved…',
+    unavailable: 'Reporting is unavailable right now',
+  };
   ['add-btn', 'gps-report-btn'].forEach(id => {
     const btn = document.getElementById(id);
-    if (!btn) return;
-    btn.disabled = state !== 'ready';
-    btn.hidden = unavailable;
+    if (btn) btn.hidden = state !== 'ready';
   });
   const note = document.getElementById('report-note');
-  if (note) note.textContent = unavailable ? 'Reporting is unavailable right now' : '';
-}
-
-function withTimeout(promise, ms) {
-  let timer;
-  const timeout = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`Timed out after ${ms} ms`)), ms);
-  });
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+  if (!note) return;
+  note.textContent = messages[state] ?? '';
+  note.classList.toggle('is-unavailable', state === 'unavailable');
 }
 
 function countUp(id, target) {
@@ -941,12 +966,15 @@ function geoJsonCoordsToLatLng(geometry) {
 async function fetchGeoJSON(url) {
   const res = await fetch(url, { signal: AbortSignal.timeout(LOAD_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
+  const data = await res.json();
+  if (!Array.isArray(data.features)) throw new Error(data.error?.message ?? 'Response has no features');
+  return data;
 }
 
 function showToast(message, type = 'info') {
   const container = document.getElementById('toast-container');
   if (!container) return;
+  container.querySelectorAll('.toast-info').forEach(el => el.remove());
   const toast = document.createElement('div');
   toast.className = `toast toast-${type}`;
   toast.textContent = message;
