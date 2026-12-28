@@ -768,10 +768,13 @@ async function loadCrashes() {
     layerGroups.crashes = group.addTo(map);
     const meta = data.metadata || {};
     const note = meta.where?.includes("Pedestrian") ? ' (ped/bike)' : '';
-    if (unplaced) {
-      document.getElementById('crashes-layer-desc').textContent =
-        `Ped & bike crashes 2017–2026, Jasper County and Joplin. ${unplaced.toLocaleString()} of ${features.length.toLocaleString()} have no GPS and are not shown.`;
-    }
+    const years = features.map(f => f.properties?.ACC_DATE?.slice(0, 4)).filter(Boolean).sort();
+    const range = years.length ? ` ${years[0]}–${years[years.length - 1]}` : '';
+    const missing = unplaced
+      ? ` ${unplaced.toLocaleString()} of ${features.length.toLocaleString()} have no GPS and are not shown.`
+      : '';
+    document.getElementById('crashes-layer-desc').textContent =
+      `Ped & bike crashes${range}, Jasper County and Joplin.${missing}`;
     const unplacedNote = unplaced ? `; ${unplaced.toLocaleString()} without GPS not shown` : '';
     showToast(`Loaded ${placed.length.toLocaleString()} crashes${note}${unplacedNote}`, 'success');
   } catch (err) {

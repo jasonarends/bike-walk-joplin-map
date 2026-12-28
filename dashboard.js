@@ -866,7 +866,7 @@ async function loadSchoolData(crashes, map) {
       data: {
         labels: ranked.map(s => s.name),
         datasets: [
-          { label: 'Injury crashes', data: ranked.map(s => s.count - s.fatals), backgroundColor: CLR.injury, stack: 'sc', borderRadius: 3 },
+          { label: 'Non-fatal crashes', data: ranked.map(s => s.count - s.fatals), backgroundColor: CLR.injury, stack: 'sc', borderRadius: 3 },
           { label: 'Fatal crashes',  data: ranked.map(s => s.fatals),           backgroundColor: CLR.fatal, stack: 'sc', borderRadius: 3 },
         ],
       },

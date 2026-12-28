@@ -78,7 +78,7 @@
         <div class="chart-section">
           <div class="chart-header">
             <h2 class="chart-title">Injury and Fatal Crashes by Year</h2>
-            <p class="chart-desc">Joplin pedestrian and bicycle crashes that caused an injury or a death, stacked by outcome. The first and last years are partial. Property-damage-only crashes are left out: the state source lists far fewer of them for Jasper County from 2024 (2,156 in 2023, 431 in 2024, none in 2025 or 2026, all crash types), and the reason for that change has not been confirmed.</p>
+            <p class="chart-desc">Joplin pedestrian and bicycle crashes that caused an injury or a death, stacked by outcome. The first and last years may be partial. Property-damage-only crashes are left out: the state source lists far fewer of them for Jasper County from 2024 (2,156 in 2023, 431 in 2024, and none in 2025, across all crash types). The reason for that change has not been confirmed.</p>
           </div>
           <div class="chart-wrap chart-wrap--bar">
             <canvas id="chart-year"></canvas>
@@ -101,7 +101,7 @@
           <div class="chart-section">
             <div class="chart-header">
               <h3 class="chart-title">Time of Day &amp; Day of Week</h3>
-              <p class="chart-desc">Darker cells = more crashes. All crash severities, 2017–2026 combined.</p>
+              <p class="chart-desc">Darker cells = more crashes. All crash severities, all years combined.</p>
             </div>
             <div id="heatmap-container" class="heatmap-container"></div>
           </div>
@@ -131,7 +131,7 @@
           <div class="chart-section">
             <div class="chart-header">
               <h3 class="chart-title">Pedestrian vs. Bicycle — Year Over Year</h3>
-              <p class="chart-desc">Injury and fatal crashes only, by mode and year. The first and last years are partial; property-damage-only crashes are excluded (see the Overview).</p>
+              <p class="chart-desc">Injury and fatal crashes only, by mode and year. The first and last years may be partial; property-damage-only crashes are excluded (see the Overview).</p>
             </div>
             <div class="chart-wrap chart-wrap--bar">
               <canvas id="chart-year-type"></canvas>
@@ -270,7 +270,7 @@
           </div>
           <div class="risk-table-col">
             <div class="chart-section">
-              <h3 class="chart-title">Schools by Crash Density in Walk Zone</h3>
+              <h3 class="chart-title">Schools with the Most Crashes Nearby</h3>
               <p class="chart-desc">Joplin pedestrian and bicycle crashes with GPS coordinates within ¼ mile of each school, all severities. Top 12 schools shown.</p>
               <div id="school-loading" class="loading-inline">Loading school data…</div>
               <div class="chart-wrap chart-wrap--hbar" id="school-chart-wrap" style="display:none">

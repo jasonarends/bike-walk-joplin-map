@@ -231,6 +231,14 @@ def main() -> int:
         offset += len(page_features)
         print(f"  fetched {offset}/{total}")
 
+    if len(features) != total:
+        print(
+            f"ERROR: expected {total} crashes, got {len(features)}. Kept the existing file."
+            " Run the script again; if it still fails, check the source's paging.",
+            file=sys.stderr,
+        )
+        return 1
+
     fetched = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
     out = {
         "type": "FeatureCollection",
@@ -243,8 +251,6 @@ def main() -> int:
     size_mb = args.output.stat().st_size / 1_048_576
     print(f"\nWrote {len(features):,} features to {args.output}  ({size_mb:.1f} MB)")
     print(f"Kept {count_unplaced(features)} records without GPS coords as null-geometry features.")
-    if len(features) != total:
-        print(f"WARNING: expected {total} features, got {len(features)}", file=sys.stderr)
     return 0
 
 

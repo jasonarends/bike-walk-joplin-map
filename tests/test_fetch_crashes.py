@@ -56,3 +56,25 @@ def test_metadata_counts_every_crash_and_those_without_geometry():
     assert meta["kept"] == 3
     assert meta["without_geometry"] == 2
     assert meta["where"] == "W"
+
+
+def run_main(monkeypatch, output, total, pages):
+    remaining = iter(pages)
+    monkeypatch.setattr(fc, "query_count", lambda where: total)
+    monkeypatch.setattr(fc, "query_page", lambda where, offset: {"features": next(remaining, [])})
+    monkeypatch.setattr("sys.argv", ["fetch_crashes.py", "--output", str(output)])
+    return fc.main()
+
+
+def test_incomplete_download_keeps_existing_file(monkeypatch, tmp_path):
+    output = tmp_path / "crashes.geojson"
+    output.write_text("previous")
+    assert run_main(monkeypatch, output, 3, [[raw([-94.5, 37.08])]]) == 1
+    assert output.read_text() == "previous"
+
+
+def test_complete_download_replaces_file(monkeypatch, tmp_path):
+    output = tmp_path / "crashes.geojson"
+    output.write_text("previous")
+    assert run_main(monkeypatch, output, 2, [[raw([-94.5, 37.08])], [raw(None)]]) == 0
+    assert '"kept": 2' in output.read_text()
