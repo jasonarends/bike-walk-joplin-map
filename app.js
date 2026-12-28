@@ -892,23 +892,15 @@ function updateBwjStat() {
 }
 
 function setReportingState(state) {
-  const note = document.getElementById('report-note');
-  const messages = {
-    checking: 'Checking whether reports can be saved…',
-    unavailable: 'Reporting is unavailable right now: community reports could not be reached, so a new report could not be saved. Try again later.',
-  };
-  const blocked = state !== 'ready';
+  const unavailable = state === 'unavailable';
   ['add-btn', 'gps-report-btn'].forEach(id => {
     const btn = document.getElementById(id);
     if (!btn) return;
-    btn.disabled = blocked;
-    if (blocked) btn.setAttribute('aria-describedby', 'report-note');
-    else btn.removeAttribute('aria-describedby');
+    btn.disabled = state !== 'ready';
+    btn.hidden = unavailable;
   });
-  if (note) {
-    note.hidden = !blocked;
-    note.textContent = messages[state] || '';
-  }
+  const note = document.getElementById('report-note');
+  if (note) note.textContent = unavailable ? 'Reporting is unavailable right now' : '';
 }
 
 function withTimeout(promise, ms) {
