@@ -142,9 +142,9 @@ html, body {
 .leaflet-control-zoom a:hover { background: rgba(255,255,255,0.15) !important; }
 .leaflet-control-attribution {
   background: rgba(10,18,40,0.8) !important;
-  color: rgba(255,255,255,0.4) !important; font-size: 9px !important;
+  color: rgba(255,255,255,0.75) !important; font-size: 11px !important;
 }
-.leaflet-control-attribution a { color: rgba(255,255,255,0.6) !important; }
+.leaflet-control-attribution a { color: rgba(255,255,255,0.9) !important; }
 
 /* Leaflet.pm toolbar — hide default controls (we use custom HTML) */
 .leaflet-pm-toolbar { display: none !important; }

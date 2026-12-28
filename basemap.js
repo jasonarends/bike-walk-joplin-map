@@ -9,12 +9,11 @@ function canRenderBasemap() {
 }
 
 function showBasemapUnavailable(map) {
-  const notice = L.control({ position: 'bottomleft' });
+  const notice = L.control({ position: 'topleft' });
   notice.onAdd = () => {
     const el = L.DomUtil.create('div', 'basemap-unavailable');
     el.setAttribute('role', 'status');
-    el.textContent = 'Street map unavailable. Data layers still work.';
-    el.style.cssText = 'background:#fff;color:#1a2430;padding:8px 12px;border-radius:6px;font-size:13px;box-shadow:0 1px 4px rgba(0,0,0,.3)';
+    el.textContent = 'Street map couldn’t load. The map layers still work.';
     return el;
   };
   notice.addTo(map);
@@ -34,11 +33,10 @@ function addBasemap(map) {
   }
 
   const glMap = L.maplibreGL({ style: BASEMAP_STYLE_URL }).addTo(map).getMaplibreMap();
-  const onLoadError = () => {
-    if (glMap.isStyleLoaded()) return;
-    glMap.off('error', onLoadError);
-    showBasemapUnavailable(map);
-  };
-  glMap.on('error', onLoadError);
-  glMap.once('load', () => glMap.off('error', onLoadError));
+  const onStyleError = () => showBasemapUnavailable(map);
+  glMap.once('error', onStyleError);
+  glMap.once('style.load', () => glMap.off('error', onStyleError));
+  glMap.once('idle', () => {
+    if (glMap.queryRenderedFeatures().length === 0) showBasemapUnavailable(map);
+  });
 }

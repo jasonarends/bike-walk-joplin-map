@@ -1,0 +1,10 @@
+.leaflet-control.basemap-unavailable {
+  max-width: 220px;
+  padding: 8px 12px;
+  background: #fff;
+  color: #1a2430;
+  border-radius: 6px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  font-size: 13px;
+  line-height: 1.4;
+}
