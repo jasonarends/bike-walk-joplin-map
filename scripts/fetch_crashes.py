@@ -45,18 +45,19 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
-import json
 import sys
 from pathlib import Path
 
 import requests
+
+from data_file import USER_AGENT, write_json
 
 ENDPOINT = (
     "https://www.mshp.dps.missouri.gov/arcgis/rest/services/"
     "STARS_CRASHES/MapServer/0/query"
 )
 HEADERS = {
-    "User-Agent": "BikeWalkJoplin/1.0",
+    "User-Agent": USER_AGENT,
     "Referer": "https://www.mshp.dps.missouri.gov/TR15Map/Search",
 }
 PAGE_SIZE = 2000  # well under the server cap of 10000; keeps responses snappy
@@ -246,8 +247,7 @@ def main() -> int:
         "features": features,
     }
 
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(out))
+    write_json(args.output, out)
     size_mb = args.output.stat().st_size / 1_048_576
     print(f"\nWrote {len(features):,} features to {args.output}  ({size_mb:.1f} MB)")
     print(f"Kept {count_unplaced(features)} records without GPS coords as null-geometry features.")

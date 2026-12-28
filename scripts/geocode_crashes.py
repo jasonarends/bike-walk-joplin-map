@@ -53,7 +53,7 @@ import requests
 # ── Constants ─────────────────────────────────────────────────────────────────
 
 NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search'
-NOMINATIM_HEADERS = {'User-Agent': 'BikeWalkJoplin/1.0 (jason.arends@gmail.com)'}
+NOMINATIM_HEADERS = {'User-Agent': 'BikeWalkJoplin/1.0'}
 RATE_LIMIT_SEC   = 1.1   # Nominatim ToS: max 1 req/sec
 
 # Missouri highway code → human-readable name for better geocoding
