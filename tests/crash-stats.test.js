@@ -31,7 +31,6 @@ test('scopes separates the city of Joplin in both counties from Jasper County', 
 test('summarize counts every crash including those without GPS', () => {
   const s = S.summarize(S.scopes(fixture).city);
   assert.equal(s.crashes, 4);
-  assert.equal(s.unplaced, 1);
   assert.equal(s.killed, 1);
   assert.equal(s.injured, 2);
   assert.equal(s.fatalCrashes, 1);
@@ -83,7 +82,7 @@ test('fatalShareByMode uses injury and fatal crashes as the base', () => {
   assert.equal(r.bicycle.pct, 0);
 });
 
-test('facilityGap measures only Joplin crashes with GPS of the requested types', () => {
+test('facilityGap measures only Joplin bicycle crashes with GPS', () => {
   const rows = [
     crash({ ACC_TYPE: 'Pedalcycle' }, [-94.5, 37.08]),
     crash({ ACC_TYPE: 'Pedalcycle' }, [-94.6, 37.1]),
@@ -92,13 +91,12 @@ test('facilityGap measures only Joplin crashes with GPS of the requested types',
     crash({ ACC_TYPE: 'Pedalcycle', CITY: 'CARTHAGE' }, [-94.3, 37.18]),
   ];
   const near = (lat, lon) => lon === -94.5;
-  const r = S.facilityGap(rows, near, ['Pedalcycle']);
+  const r = S.facilityGap(rows, near);
   assert.deepEqual(r, { measured: 2, noFacility: 1, pct: 50 });
-  assert.equal(S.facilityGap(rows, near, ['Pedestrian', 'Pedalcycle']).measured, 3);
 });
 
 test('facilityGap returns a null percentage when nothing is measurable', () => {
-  assert.deepEqual(S.facilityGap([], () => false, ['Pedalcycle']), { measured: 0, noFacility: 0, pct: null });
+  assert.deepEqual(S.facilityGap([], () => false), { measured: 0, noFacility: 0, pct: null });
 });
 
 test('corridorCounts counts crashes without GPS and skips blank streets', () => {

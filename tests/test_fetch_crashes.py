@@ -78,3 +78,22 @@ def test_complete_download_replaces_file(monkeypatch, tmp_path):
     output.write_text("previous")
     assert run_main(monkeypatch, output, 2, [[raw([-94.5, 37.08])], [raw(None)]]) == 0
     assert '"kept": 2' in output.read_text()
+
+
+def test_paging_order_breaks_ties_between_crashes_on_the_same_date(monkeypatch):
+    sent = {}
+
+    class Response:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"features": []}
+
+    def post(url, headers, data, timeout):
+        sent.update(data)
+        return Response()
+
+    monkeypatch.setattr(fc.requests, "post", post)
+    fc.query_page("W", 0)
+    assert sent["orderByFields"] == "ACC_DATE ASC, ACCIDENT ASC"

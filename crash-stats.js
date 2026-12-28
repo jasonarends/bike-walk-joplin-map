@@ -46,7 +46,7 @@ const CrashStats = (() => {
   function summarize(features) {
     const s = {
       crashes: features.length, fatalCrashes: 0, killed: 0, injured: 0,
-      injuryOrFatal: 0, pedestrian: 0, bicycle: 0, unplaced: unplacedCount(features),
+      injuryOrFatal: 0, pedestrian: 0, bicycle: 0,
     };
     features.forEach(f => {
       const p = f.properties || {};
@@ -124,11 +124,11 @@ const CrashStats = (() => {
   }
 
   /**
-   * Returns how many Joplin crashes with GPS of the given types lie farther than the
+   * Returns how many Joplin bicycle crashes with GPS lie farther than the
    * facility threshold from any mapped facility. hasFacilityNear(lat, lon) answers the proximity test.
    */
-  function facilityGap(features, hasFacilityNear, types) {
-    const measuredRows = features.filter(f => isCity(f) && hasPoint(f) && types.includes(f.properties.ACC_TYPE));
+  function facilityGap(features, hasFacilityNear) {
+    const measuredRows = features.filter(f => isCity(f) && hasPoint(f) && f.properties.ACC_TYPE === 'Pedalcycle');
     const noFacility = measuredRows.filter(f => {
       const [lon, lat] = f.geometry.coordinates;
       return !hasFacilityNear(lat, lon);

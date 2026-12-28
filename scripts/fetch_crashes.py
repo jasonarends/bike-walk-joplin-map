@@ -131,7 +131,7 @@ def query_page(where: str, offset: int) -> dict:
             "outFields": ",".join(KEEP_FIELDS),
             "returnGeometry": "true",
             "outSR": "4326",
-            "orderByFields": "ACC_DATE ASC",
+            "orderByFields": "ACC_DATE ASC, ACCIDENT ASC",
             "resultOffset": str(offset),
             "resultRecordCount": str(PAGE_SIZE),
             "f": "geojson",

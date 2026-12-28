@@ -774,7 +774,7 @@ async function loadCrashes() {
       ? ` ${unplaced.toLocaleString()} of ${features.length.toLocaleString()} have no GPS and are not shown.`
       : '';
     document.getElementById('crashes-layer-desc').textContent =
-      `Ped & bike crashes${range}, Jasper County and Joplin.${missing}`;
+      `Pedestrian and bicycle crashes${range}, Jasper County and Joplin.${missing}`;
     const unplacedNote = unplaced ? `; ${unplaced.toLocaleString()} without GPS not shown` : '';
     showToast(`Loaded ${placed.length.toLocaleString()} crashes${note}${unplacedNote}`, 'success');
   } catch (err) {

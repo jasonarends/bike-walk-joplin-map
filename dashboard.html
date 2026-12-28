@@ -61,16 +61,16 @@
           <div class="hero-stat hero-stat--fatal">
             <div class="hero-num" id="stat-fatal">—</div>
             <div class="hero-label">people killed</div>
-            <div class="hero-sub-label">in Joplin</div>
+            <div class="hero-sub-label stat-scope">in Joplin</div>
           </div>
           <div class="hero-stat">
             <div class="hero-num" id="stat-injured">—</div>
             <div class="hero-label">people injured</div>
-            <div class="hero-sub-label">in Joplin, as recorded</div>
+            <div class="hero-sub-label stat-scope">in Joplin</div>
           </div>
           <div class="hero-stat hero-stat--accent">
             <div class="hero-num" id="stat-days-since">—</div>
-            <div class="hero-label">days since last fatality</div>
+            <div class="hero-label">days since last death in Joplin</div>
             <div class="hero-sub-label" id="stat-last-fatal-date"></div>
           </div>
         </div>
@@ -78,11 +78,15 @@
         <div class="chart-section">
           <div class="chart-header">
             <h2 class="chart-title">Injury and Fatal Crashes by Year</h2>
-            <p class="chart-desc">Joplin pedestrian and bicycle crashes that caused an injury or a death, stacked by outcome. The first and last years may be partial. Property-damage-only crashes are left out: the state source lists far fewer of them for Jasper County from 2024 (2,156 in 2023, 431 in 2024, and none in 2025, across all crash types). The reason for that change has not been confirmed.</p>
+            <p class="chart-desc">Joplin crashes that caused an injury or a death. The first and last years may be partial.</p>
           </div>
           <div class="chart-wrap chart-wrap--bar">
             <canvas id="chart-year"></canvas>
           </div>
+          <details class="chart-note">
+            <summary>Why aren't property-damage crashes shown?</summary>
+            <p>As of December 2026, state records for Jasper County drop from 2,156 property-damage crashes of all types in 2023 to 431 in 2024 and none in 2025. The reason hasn't been confirmed, so including them would make the yearly comparison misleading.</p>
+          </details>
         </div>
 
       </div>
@@ -164,7 +168,7 @@
           <div class="where-tables-col">
             <div class="chart-section">
               <h3 class="chart-title">Top Intersections</h3>
-              <p class="chart-desc">Crashes with GPS coordinates grouped into grid cells of about 30 m. Crashes without coordinates are not ranked here.</p>
+              <p class="chart-desc">Crashes grouped by location, within about 30 m. Crashes without GPS coordinates are left out.</p>
               <table class="rank-table" id="table-intersections">
                 <thead><tr><th>#</th><th>Location</th><th>Crashes</th><th>Fatalities</th></tr></thead>
                 <tbody></tbody>
@@ -287,7 +291,7 @@
 
   <footer id="dash-footer">
     <div class="footer-inner">
-      <span>Data: <a href="https://www.mshp.dps.missouri.gov/TR15Map/Search" target="_blank" rel="noopener">MSHP STARS</a> · city of Joplin, MO (Jasper and Newton counties) · pedestrian &amp; bicycle crashes · Jasper County total shown on Overview</span>
+      <span>Data: <a href="https://www.mshp.dps.missouri.gov/TR15Map/Search" target="_blank" rel="noopener">MSHP STARS</a> · city of Joplin, MO (Jasper and Newton counties) · pedestrian &amp; bicycle crashes</span>
       <span class="footer-dot"></span>
       <span>Bike infrastructure: <a href="https://www.joplingis.org" target="_blank" rel="noopener">City of Joplin GIS</a> (2024)</span>
       <span class="footer-dot"></span>

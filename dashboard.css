@@ -22,7 +22,7 @@
 
   --ink:         #1a2430;
   --ink-mid:     #4a5568;
-  --ink-light:   #8896a8;
+  --ink-light:   #5b6b7f;
   --border:      #dce3ec;
   --bg:          #f5f7fa;
   --white:       #ffffff;
@@ -413,3 +413,7 @@ a:hover { text-decoration: underline; }
   .grid-2 { grid-template-columns: 1fr; }
   .callout-banner { flex-direction: column; gap: 10px; }
 }
+
+.chart-note { margin-top: 14px; font-size: 13px; color: var(--ink-mid); line-height: 1.55; }
+.chart-note summary { cursor: pointer; font-weight: 600; color: var(--teal); }
+.chart-note p { margin-top: 6px; }

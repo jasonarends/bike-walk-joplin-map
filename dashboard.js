@@ -24,7 +24,7 @@ const CLR = {
   blue:      '#1370AF',
   blueLight: '#8EB5DB',
   border:    '#dce3ec',
-  muted:     '#8896a8',
+  muted:     '#5b6b7f',
 };
 
 // Global chart defaults
@@ -59,16 +59,6 @@ async function fetchLocalOrRemote(localPath, remoteUrl) {
     if (r.ok) return await r.json();
   } catch { /* fall through */ }
   return fetchJSON(remoteUrl);
-}
-
-// Haversine distance in metres
-function distM(lat1, lon1, lat2, lon2) {
-  const R = 6371000;
-  const φ1 = lat1 * Math.PI / 180, φ2 = lat2 * Math.PI / 180;
-  const dφ = (lat2 - lat1) * Math.PI / 180;
-  const dλ = (lon2 - lon1) * Math.PI / 180;
-  const a = Math.sin(dφ/2)**2 + Math.cos(φ1)*Math.cos(φ2)*Math.sin(dλ/2)**2;
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
 }
 
 // Fast approximate distance in metres using flat-earth (good to ~1% at this scale)
@@ -115,7 +105,7 @@ function sevColor(sev) {
   return { fatal: CLR.fatal, injury: CLR.injury, pdo: CLR.pdo }[sevClass(sev)] || CLR.pdo;
 }
 function sevLabel(sev) {
-  return { fatal: 'Fatal', injury: 'Personal Injury', pdo: 'Property Damage' }[sevClass(sev)] || sev;
+  return { fatal: 'Fatal', injury: 'Injury', pdo: 'Property Damage' }[sevClass(sev)] || sev;
 }
 
 // Crash circle icon for Leaflet
@@ -220,13 +210,16 @@ function renderOverview(crashes, jasper) {
   document.getElementById('hero-summary').textContent =
     `Between ${firstYear} and ${lastYear}, ${fmtNum(sum.crashes)} crashes involving pedestrians or cyclists ` +
     `were recorded in the city of Joplin, which spans Jasper and Newton counties: ${fmtNum(sum.pedestrian)} involving pedestrians ` +
-    `and ${fmtNum(sum.bicycle)} involving bicycle riders. ${fmtNum(sum.fatalCrashes)} of them (${fatalPct}% of the ` +
-    `${fmtNum(sum.injuryOrFatal)} injury or fatal crashes) killed at least one person, and at least ${fmtNum(sum.injured)} people were injured.`;
+    `and ${fmtNum(sum.bicycle)} involving bicycle riders. Of those, ${fmtNum(sum.injuryOrFatal)} caused an injury or a death, ` +
+    `and ${fmtNum(sum.fatalCrashes)} of the ${fmtNum(sum.injuryOrFatal)} (${fatalPct}%) were fatal.`;
+  document.querySelectorAll('.stat-scope').forEach(el => {
+    el.textContent = `in Joplin, ${firstYear}–${lastYear}`;
+  });
 
   const js = CrashStats.summarize(jasper);
   document.getElementById('jasper-total-line').textContent =
     `For comparison, all of Jasper County (every city, not just Joplin) recorded ${fmtNum(js.crashes)} ` +
-    `pedestrian and bicycle crashes, ${fmtNum(js.killed)} people killed and at least ${fmtNum(js.injured)} injured, over the same period.`;
+    `pedestrian and bicycle crashes, ${fmtNum(js.killed)} people killed and ${fmtNum(js.injured)} injured, over the same period.`;
 
   buildYearChart(crashes);
 }
@@ -240,7 +233,7 @@ function buildYearChart(crashes) {
       labels: years,
       datasets: [
         { label: 'Fatal',           data: fatal,  backgroundColor: CLR.fatal,  stack: 'sev' },
-        { label: 'Personal Injury', data: injury, backgroundColor: CLR.injury, stack: 'sev' },
+        { label: 'Injury', data: injury, backgroundColor: CLR.injury, stack: 'sev' },
       ],
     },
     options: {
@@ -269,8 +262,6 @@ function buildTimeHeatmap(crashes) {
   const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   // ACC_TIME is "HH:MM:SS", DAY_WEEK is "Mon     " etc
   const dayMap = { 'Sun': 0, 'Mon': 1, 'Tue': 2, 'Wed': 3, 'Thu': 4, 'Fri': 5, 'Sat': 6 };
-  const hourMap = { 0:0, 1:0, 2:0, 3:0, 4:0, 5:0, 6:0, 7:0, 8:0, 9:0, 10:0, 11:0, 12:0,
-                    13:0, 14:0, 15:0, 16:0, 17:0, 18:0, 19:0, 20:0, 21:0, 22:0, 23:0 };
 
   // grid[hour][dayIndex] = count
   const grid = {};
@@ -358,7 +349,7 @@ function buildMonthlyBar(crashes) {
       labels: MONTHS,
       datasets: [
         { label: 'Fatal',           data: fatal,  backgroundColor: CLR.fatal,  stack: 's' },
-        { label: 'Personal Injury', data: injury, backgroundColor: CLR.injury, stack: 's' },
+        { label: 'Injury', data: injury, backgroundColor: CLR.injury, stack: 's' },
       ],
     },
     options: {
@@ -412,7 +403,7 @@ function initWhereMap(all) {
   addBasemap(map);
 
   document.getElementById('where-unplaced-note').textContent =
-    unplacedNote(all, 'They are counted everywhere else on this dashboard, and in the corridor chart, but not on the map or in the intersection ranking.');
+    unplacedNote(all, 'They are left out of the location ranking but counted in Top Corridors.');
 
   const heatPoints = crashes.map(f => {
     const [lon, lat] = f.geometry.coordinates;
@@ -573,7 +564,7 @@ function buildSeverityModeChart(crashes) {
       labels: ['Pedestrian', 'Bicycle'],
       datasets: [
         { label: 'Fatal',           data: fatalPct,  backgroundColor: CLR.fatal,  stack: 's' },
-        { label: 'Personal Injury', data: injuryPct, backgroundColor: CLR.injury, stack: 's' },
+        { label: 'Injury', data: injuryPct, backgroundColor: CLR.injury, stack: 's' },
       ],
     },
     options: {
@@ -665,7 +656,7 @@ async function initRiskMap(allCrashes) {
 
   const noteEl = document.getElementById('risk-map-note');
   const unplacedEl = document.getElementById('risk-unplaced-note');
-  unplacedEl.textContent = unplacedNote(allCrashes, 'They are not on this map or in the school counts.');
+  unplacedEl.textContent = unplacedNote(allCrashes, 'They are not on this map, in the bike-lane figure or in the school counts.');
 
   // Load bike facility layers. Bake-in file is one merged FeatureCollection
   // with properties._layer ∈ {sidewalk, road}; fall back to two live ArcGIS
@@ -709,8 +700,7 @@ async function initRiskMap(allCrashes) {
   } catch (err) {
     console.warn('Bike facility load failed:', err);
     noteEl.textContent = 'Bike facility data unavailable.';
-    document.getElementById('no-facility-pct').textContent = 'N/A';
-    document.getElementById('no-facility-text').textContent = 'Bike facility data could not be loaded.';
+    showFacilityGapUnavailable('Bike facility data could not be loaded.');
   }
 
   // Plot crash markers
@@ -803,16 +793,25 @@ function geomToLatLng(geometry) {
 }
 
 const FACILITY_THRESHOLD_M = 50;
-const FACILITY_GAP_TYPES = ['Pedalcycle'];
+
+function showFacilityGapUnavailable(reason) {
+  document.getElementById('no-facility-pct').textContent = 'N/A';
+  document.getElementById('no-facility-text').textContent = reason;
+}
 
 function computeFacilityGap(crashes, facilityGrid) {
-  if (!facilityGrid.size) return;
+  if (!facilityGrid.size) {
+    showFacilityGapUnavailable('The bike facility data has no mapped lanes or trails to measure against.');
+    return;
+  }
   const gap = CrashStats.facilityGap(
     crashes,
     (lat, lon) => facilityGrid.hasNeighborWithin(lat, lon, FACILITY_THRESHOLD_M),
-    FACILITY_GAP_TYPES,
   );
-  if (gap.pct === null) return;
+  if (gap.pct === null) {
+    showFacilityGapUnavailable('No Joplin bicycle crashes have GPS coordinates to measure.');
+    return;
+  }
   const { first, last } = CrashStats.yearRange(crashes);
   document.getElementById('no-facility-pct').textContent = `${gap.pct}%`;
   document.getElementById('no-facility-text').innerHTML =
@@ -866,7 +865,7 @@ async function loadSchoolData(crashes, map) {
       data: {
         labels: ranked.map(s => s.name),
         datasets: [
-          { label: 'Non-fatal crashes', data: ranked.map(s => s.count - s.fatals), backgroundColor: CLR.injury, stack: 'sc', borderRadius: 3 },
+          { label: 'Non-fatal crashes', data: ranked.map(s => s.count - s.fatals), backgroundColor: CLR.teal, stack: 'sc', borderRadius: 3 },
           { label: 'Fatal crashes',  data: ranked.map(s => s.fatals),           backgroundColor: CLR.fatal, stack: 'sc', borderRadius: 3 },
         ],
       },

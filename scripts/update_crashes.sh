@@ -18,7 +18,8 @@
 #
 # Exit codes:
 #   0 success (with or without a data change)
-#   non-zero if the fetch, git, or supabase steps fail
+#   non-zero if the crash fetch, git, or supabase steps fail; a failed crash
+#   fetch still lets the later steps run
 
 set -euo pipefail
 
@@ -41,7 +42,11 @@ git pull --ff-only
 
 # ── 2. Fetch ──────────────────────────────────────────────────────────────
 log "running fetch_crashes.py $*"
-python3 scripts/fetch_crashes.py "$@"
+crash_status=0
+python3 scripts/fetch_crashes.py "$@" || crash_status=$?
+if [[ $crash_status -ne 0 ]]; then
+  log "ERROR: crash fetch failed with status $crash_status (keeping stale file)"
+fi
 
 log "running fetch_bike_facilities.py"
 python3 scripts/fetch_bike_facilities.py || log "WARN: bike facilities fetch failed (keeping stale file)"
@@ -86,3 +91,4 @@ else
 fi
 
 log "=== done ==="
+exit "$crash_status"
