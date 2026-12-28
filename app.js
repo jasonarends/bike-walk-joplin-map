@@ -152,7 +152,7 @@ async function loadJatsoPoints() {
       .addTo(group);
   });
   showLayer('points', group);
-  return data.features.length;
+  return group.getLayers().length;
 }
 
 async function loadJatsoLines() {
@@ -168,7 +168,7 @@ async function loadJatsoLines() {
       .addTo(group);
   });
   showLayer('lines', group);
-  return data.features.length;
+  return group.getLayers().length;
 }
 
 /** Fetches a committed GeoJSON file, falling back to fetchLive when it is missing, invalid or empty. */
@@ -243,7 +243,7 @@ async function loadCityBikeLanes() {
   });
 
   showLayer('infra', group);
-  return features.length;
+  return group.getLayers().length;
 }
 
 // ---- Load BWJ community reports from Supabase ----
@@ -257,27 +257,26 @@ async function loadBwjReports() {
     if (error) throw error;
 
     const group = L.featureGroup();
-    bwjCount = data.filter(row => tryRenderBwjReport(row, group)).length;
+    data.forEach(row => tryRenderBwjReport(row, group));
+    bwjCount = group.getLayers().length;
     showLayer('bwj', group);
     return bwjCount;
   });
   setReportingState(layerState.bwj === 'ready' ? 'ready' : 'unavailable');
 }
 
-/** Returns true if the report was drawn; logs and skips a malformed report. */
+/** Draws a saved report, or logs and skips it when it is malformed. */
 function tryRenderBwjReport(row, group) {
   try {
     renderBwjReport(row, group);
-    return true;
   } catch (err) {
     console.warn(`Skipped malformed report ${row.id}:`, err);
-    return false;
   }
 }
 
 function renderBwjReport(row, group) {
   const geom = row.geojson;
-  if (!geom) return;
+  if (!geom) throw new Error('Report has no geometry');
 
   const typeLabel = { problem:'Problem Report', route:'Route Suggestion', good:'Good Example' }[row.submission_type] || 'BWJ Report';
   const popupHtml = makePopup(typeLabel, 'type-bwj',
@@ -303,6 +302,9 @@ function renderBwjReport(row, group) {
     L.geoJSON({ type: 'Feature', geometry: geom }, {
       style: () => style,
     }).bindPopup(popupHtml, { maxWidth: 280 }).addTo(group);
+
+  } else {
+    throw new Error(`Unsupported geometry type ${geom.type}`);
   }
 }
 
@@ -489,7 +491,6 @@ async function saveReport() {
       [formState.type, formState.mode].filter(Boolean)
     ), { maxWidth: 280 });
 
-    if (!layerGroups.bwj) layerGroups.bwj = L.featureGroup().addTo(map);
     layerGroups.bwj.addLayer(pendingLayer);
     pendingLayer = null;
 
@@ -715,7 +716,7 @@ async function fetchSchools() {
     const zones = L.featureGroup();
 
     // NCES returns GeoJSON: {features: [{geometry: {coordinates: [lon, lat]}, properties: {NAME, ...}}]}
-    (data.features || []).forEach(f => {
+    data.features.forEach(f => {
       const p   = f.properties;
       const [lon, lat] = f.geometry.coordinates;
       if (!lat || !lon) return;
