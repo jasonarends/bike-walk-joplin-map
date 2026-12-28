@@ -437,10 +437,7 @@ function buildYearTypeLine(crashes) {
 
 function initWhereMap(crashes) {
   const map = L.map('map-where', { center: JOPLIN, zoom: 13 });
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-    attribution: '&copy; OpenStreetMap &copy; CARTO',
-    subdomains: 'abcd', maxZoom: 20,
-  }).addTo(map);
+  addBasemap(map);
 
   // Heatmap layer (weighted by severity)
   const heatPoints = crashes.map(f => {
@@ -699,10 +696,7 @@ function buildWeekdayChart(crashes) {
 
 async function initRiskMap(crashes) {
   const map = L.map('map-risk', { center: JOPLIN, zoom: 12 });
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-    attribution: '&copy; OpenStreetMap &copy; CARTO',
-    subdomains: 'abcd', maxZoom: 20,
-  }).addTo(map);
+  addBasemap(map);
 
   const noteEl = document.getElementById('risk-map-note');
 
