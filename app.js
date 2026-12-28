@@ -719,7 +719,11 @@ async function loadCrashes() {
     const data = await res.json();
     const group = L.featureGroup();
 
-    (data.features || []).forEach(f => {
+    const features = data.features || [];
+    const placed = features.filter(f => f.geometry?.coordinates);
+    const unplaced = features.length - placed.length;
+
+    placed.forEach(f => {
       const p = f.properties || {};
       const [lng, lat] = f.geometry.coordinates;
       const s = crashStyle(p);
@@ -764,7 +768,12 @@ async function loadCrashes() {
     layerGroups.crashes = group.addTo(map);
     const meta = data.metadata || {};
     const note = meta.where?.includes("Pedestrian") ? ' (ped/bike)' : '';
-    showToast(`Loaded ${(data.features || []).length.toLocaleString()} crashes${note}`, 'success');
+    if (unplaced) {
+      document.getElementById('crashes-layer-desc').textContent =
+        `Ped & bike crashes 2017–2026, Jasper County and Joplin. ${unplaced.toLocaleString()} of ${features.length.toLocaleString()} have no GPS and are not shown.`;
+    }
+    const unplacedNote = unplaced ? `; ${unplaced.toLocaleString()} without GPS not shown` : '';
+    showToast(`Loaded ${placed.length.toLocaleString()} crashes${note}${unplacedNote}`, 'success');
   } catch (err) {
     console.error('Crash data failed:', err);
     showToast('Could not load crash data', 'error');

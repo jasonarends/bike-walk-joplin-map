@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="10-year analysis of pedestrian and bicycle crashes in Joplin, MO — Bike Walk Joplin.">
+  <meta name="description" content="10-year analysis of pedestrian and bicycle crashes in the city of Joplin, MO — Bike Walk Joplin.">
   <title>Crash Dashboard · Bike Walk Joplin</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -49,23 +49,24 @@
         <div class="hero-section">
           <h1 class="hero-headline">Pedestrians and cyclists are getting hurt on Joplin streets.</h1>
           <p class="hero-sub" id="hero-summary">Loading…</p>
+          <p class="hero-note" id="jasper-total-line"></p>
         </div>
 
         <div class="hero-stats">
           <div class="hero-stat">
             <div class="hero-num" id="stat-total">—</div>
             <div class="hero-label">ped &amp; bike crashes</div>
-            <div class="hero-sub-label" id="stat-years-label">in Jasper County</div>
+            <div class="hero-sub-label" id="stat-years-label">in the city of Joplin</div>
           </div>
           <div class="hero-stat hero-stat--fatal">
             <div class="hero-num" id="stat-fatal">—</div>
             <div class="hero-label">people killed</div>
-            <div class="hero-sub-label">fatalities</div>
+            <div class="hero-sub-label">in Joplin</div>
           </div>
           <div class="hero-stat">
             <div class="hero-num" id="stat-injured">—</div>
             <div class="hero-label">people injured</div>
-            <div class="hero-sub-label">non-fatal injuries</div>
+            <div class="hero-sub-label">in Joplin, as recorded</div>
           </div>
           <div class="hero-stat hero-stat--accent">
             <div class="hero-num" id="stat-days-since">—</div>
@@ -76,8 +77,8 @@
 
         <div class="chart-section">
           <div class="chart-header">
-            <h2 class="chart-title">Crashes by Year</h2>
-            <p class="chart-desc">Stacked by outcome severity. The trend reveals whether Joplin's streets are getting safer.</p>
+            <h2 class="chart-title">Injury and Fatal Crashes by Year</h2>
+            <p class="chart-desc">Joplin pedestrian and bicycle crashes that caused an injury or a death, stacked by outcome. The first and last years are partial. Property-damage-only crashes are left out: the state source lists far fewer of them for Jasper County from 2024 (2,156 in 2023, 431 in 2024, none in 2025 or 2026, all crash types), and the reason for that change has not been confirmed.</p>
           </div>
           <div class="chart-wrap chart-wrap--bar">
             <canvas id="chart-year"></canvas>
@@ -93,14 +94,14 @@
 
         <div class="tab-header">
           <h2>When do crashes happen?</h2>
-          <p>Time patterns reveal which hours and seasons are most dangerous — and why lighting matters.</p>
+          <p>When Joplin pedestrian and bicycle crashes were recorded, by hour, day, month and light condition.</p>
         </div>
 
         <div class="grid-2">
           <div class="chart-section">
             <div class="chart-header">
               <h3 class="chart-title">Time of Day &amp; Day of Week</h3>
-              <p class="chart-desc">Darker cells = more crashes. The late-afternoon commute window stands out.</p>
+              <p class="chart-desc">Darker cells = more crashes. All crash severities, 2017–2026 combined.</p>
             </div>
             <div id="heatmap-container" class="heatmap-container"></div>
           </div>
@@ -108,7 +109,7 @@
           <div class="chart-section">
             <div class="chart-header">
               <h3 class="chart-title">Lighting Condition</h3>
-              <p class="chart-desc">How many crashes happened in darkness vs. daylight.</p>
+              <p class="chart-desc">Light condition recorded at the time of each crash.</p>
             </div>
             <div class="chart-wrap chart-wrap--donut">
               <canvas id="chart-lighting"></canvas>
@@ -119,8 +120,8 @@
         <div class="grid-2">
           <div class="chart-section">
             <div class="chart-header">
-              <h3 class="chart-title">Crashes by Month</h3>
-              <p class="chart-desc">Stacked by severity. Summer walking and cycling season shows elevated risk.</p>
+              <h3 class="chart-title">Injury and Fatal Crashes by Month</h3>
+              <p class="chart-desc">Injury and fatal crashes by calendar month, all years combined. Counts do not account for how many people walk or ride in each month.</p>
             </div>
             <div class="chart-wrap chart-wrap--bar">
               <canvas id="chart-monthly"></canvas>
@@ -130,7 +131,7 @@
           <div class="chart-section">
             <div class="chart-header">
               <h3 class="chart-title">Pedestrian vs. Bicycle — Year Over Year</h3>
-              <p class="chart-desc">Are crash numbers trending up or down for each mode?</p>
+              <p class="chart-desc">Injury and fatal crashes only, by mode and year. The first and last years are partial; property-damage-only crashes are excluded (see the Overview).</p>
             </div>
             <div class="chart-wrap chart-wrap--bar">
               <canvas id="chart-year-type"></canvas>
@@ -147,7 +148,8 @@
 
         <div class="tab-header">
           <h2>Where do crashes happen?</h2>
-          <p>Every dot is a real crash with GPS coordinates from the MSHP STARS database. Red = fatal, amber = injury, grey = property damage only.</p>
+          <p>Each dot is a Joplin crash that has GPS coordinates in the MSHP STARS database. Red = fatal, amber = injury, grey = property damage only.</p>
+          <p class="map-note" id="where-unplaced-note"></p>
         </div>
 
         <div class="where-layout">
@@ -162,7 +164,7 @@
           <div class="where-tables-col">
             <div class="chart-section">
               <h3 class="chart-title">Top Intersections</h3>
-              <p class="chart-desc">Auto-clustered by GPS location (crashes within ~30 m of each other).</p>
+              <p class="chart-desc">Crashes with GPS coordinates grouped into grid cells of about 30 m. Crashes without coordinates are not ranked here.</p>
               <table class="rank-table" id="table-intersections">
                 <thead><tr><th>#</th><th>Location</th><th>Crashes</th><th>Fatalities</th></tr></thead>
                 <tbody></tbody>
@@ -170,7 +172,7 @@
             </div>
             <div class="chart-section" style="margin-top:24px">
               <h3 class="chart-title">Top Corridors</h3>
-              <p class="chart-desc">Street segments with the most recorded crashes.</p>
+              <p class="chart-desc">Streets named most often as the crash street, including crashes without GPS coordinates.</p>
               <div class="chart-wrap chart-wrap--hbar">
                 <canvas id="chart-corridors"></canvas>
               </div>
@@ -187,14 +189,14 @@
 
         <div class="tab-header">
           <h2>Who is involved, and how bad is it?</h2>
-          <p>Pedestrians bear the worst outcomes per crash. Contributing factors reveal what's driving the danger.</p>
+          <p>Who was involved in Joplin crashes, how severe they were, and which factors the reporting officer flagged.</p>
         </div>
 
         <div class="grid-2">
           <div class="chart-section">
             <div class="chart-header">
               <h3 class="chart-title">Pedestrian vs. Bicycle</h3>
-              <p class="chart-desc">Share of crashes and outcomes by mode.</p>
+              <p class="chart-desc">Share of Joplin crashes by mode, all severities.</p>
             </div>
             <div class="chart-wrap chart-wrap--donut">
               <canvas id="chart-type-donut"></canvas>
@@ -204,7 +206,7 @@
           <div class="chart-section">
             <div class="chart-header">
               <h3 class="chart-title">Outcomes by Mode</h3>
-              <p class="chart-desc">% of crashes resulting in each severity — pedestrian crashes are disproportionately fatal.</p>
+              <p class="chart-desc">Share of injury and fatal crashes that were fatal, by mode. Property-damage-only crashes are excluded.</p>
             </div>
             <div class="chart-wrap chart-wrap--bar">
               <canvas id="chart-severity-mode"></canvas>
@@ -216,7 +218,7 @@
           <div class="chart-section">
             <div class="chart-header">
               <h3 class="chart-title">Contributing Factors</h3>
-              <p class="chart-desc">% of crashes where each factor was flagged. "Unknown" responses are excluded.</p>
+              <p class="chart-desc">% of crashes where the reporting officer flagged each factor. "Unknown" responses are excluded.</p>
             </div>
             <div class="chart-wrap chart-wrap--hbar">
               <canvas id="chart-factors"></canvas>
@@ -226,7 +228,7 @@
           <div class="chart-section">
             <div class="chart-header">
               <h3 class="chart-title">Crashes by Day of Week</h3>
-              <p class="chart-desc">Pedestrian and bicycle patterns differ — weekday commutes vs. weekend recreation.</p>
+              <p class="chart-desc">Crash counts by day of week and mode, all severities.</p>
             </div>
             <div class="chart-wrap chart-wrap--bar">
               <canvas id="chart-weekday"></canvas>
@@ -243,14 +245,14 @@
 
         <div class="tab-header">
           <h2>Where is the need greatest?</h2>
-          <p>Crash hotspots mapped against existing bike infrastructure — and which schools have the most dangerous walksheds.</p>
+          <p>Joplin crashes mapped against the city's mapped bike lanes and trails, and the schools with the most recorded crashes nearby.</p>
         </div>
 
         <!-- Headline stat -->
         <div class="callout-banner" id="callout-no-facility">
           <div class="callout-number" id="no-facility-pct">…</div>
           <div class="callout-text">
-            <strong>of crashes occurred on streets with no nearby bike infrastructure</strong> (within 50 m of a marked lane or trail). These are streets where people are walking and cycling with no protection and no designated space.
+            <span id="no-facility-text">Measuring bicycle crashes against mapped bike lanes and trails…</span>
           </div>
         </div>
 
@@ -263,12 +265,13 @@
               <span class="legend-dot legend-dot--fatal"></span> Fatal crash
               <span class="legend-dot legend-dot--injury"></span> Injury crash
             </div>
+            <p class="map-note" id="risk-unplaced-note"></p>
             <p class="map-note" id="risk-map-note">Loading bike infrastructure…</p>
           </div>
           <div class="risk-table-col">
             <div class="chart-section">
               <h3 class="chart-title">Schools by Crash Density in Walk Zone</h3>
-              <p class="chart-desc">Ped + bike crashes within ¼ mile of each school. These students walk or ride in the most dangerous walksheds.</p>
+              <p class="chart-desc">Joplin pedestrian and bicycle crashes with GPS coordinates within ¼ mile of each school, all severities. Top 12 schools shown.</p>
               <div id="school-loading" class="loading-inline">Loading school data…</div>
               <div class="chart-wrap chart-wrap--hbar" id="school-chart-wrap" style="display:none">
                 <canvas id="chart-schools"></canvas>
@@ -284,7 +287,7 @@
 
   <footer id="dash-footer">
     <div class="footer-inner">
-      <span>Data: <a href="https://www.mshp.dps.missouri.gov/TR15Map/Search" target="_blank" rel="noopener">MSHP STARS</a> · Jasper County, MO · pedestrian &amp; bicycle crashes</span>
+      <span>Data: <a href="https://www.mshp.dps.missouri.gov/TR15Map/Search" target="_blank" rel="noopener">MSHP STARS</a> · city of Joplin, MO (Jasper and Newton counties) · pedestrian &amp; bicycle crashes · Jasper County total shown on Overview</span>
       <span class="footer-dot"></span>
       <span>Bike infrastructure: <a href="https://www.joplingis.org" target="_blank" rel="noopener">City of Joplin GIS</a> (2024)</span>
       <span class="footer-dot"></span>
@@ -298,6 +301,7 @@
   <script src="https://cdn.jsdelivr.net/npm/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="basemap.js"></script>
+  <script src="crash-stats.js"></script>
   <script src="dashboard.js"></script>
 
 </body>

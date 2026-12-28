@@ -287,7 +287,11 @@ a:hover { text-decoration: underline; }
 .legend-line--trail { background: #16a34a; }
 .legend-line--road  { background: #0d9488; }
 .map-note {
-  font-size: 11px; color: var(--ink-light); margin-top: 6px;
+  font-size: 12px; color: var(--ink-light); margin-top: 6px;
+}
+.hero-note {
+  font-size: 13px; color: var(--ink-light); line-height: 1.5;
+  max-width: 680px; margin-top: 10px;
 }
 
 /* ---- Rank table ---- */

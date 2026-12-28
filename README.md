@@ -11,6 +11,15 @@ Community-powered bike and pedestrian safety map for Joplin, MO. Built with Leaf
 
 The dashboard reads `data/crashes.geojson` directly — re-run `scripts/fetch_crashes.py` to refresh it, and the dashboard updates automatically on next page load.
 
+`data/crashes.geojson` holds every pedestrian and bicycle crash in Jasper County plus every crash in the city of Joplin, including the part of Joplin in Newton County. Crashes without GPS coordinates stay in the file with `null` geometry, so code that reads the file must handle a missing point. The dashboard reports the city of Joplin (both counties) and shows the Jasper County total on the Overview tab.
+
+### Tests
+
+```bash
+pip install pytest requests && python3 -m pytest
+node --test tests/
+```
+
 ### Automated refresh (cron)
 
 On an always-on machine:
