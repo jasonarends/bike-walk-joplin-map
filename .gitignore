@@ -6,5 +6,6 @@ Thumbs.db
 Branding/
 joplin_crash/
 
-# Python bytecode
+# Python
 __pycache__/
+.pytest_cache/

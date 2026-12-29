@@ -14,17 +14,18 @@ REQUIREMENTS
 from __future__ import annotations
 
 import datetime as dt
-import json
 import sys
 from pathlib import Path
 
 import requests
 
+from data_file import USER_AGENT, write_json
+
 ENDPOINT = (
     "https://nces.ed.gov/opengis/rest/services/K12_School_Locations/"
     "EDGE_GEOCODE_PUBLICSCH_2324/MapServer/0/query"
 )
-HEADERS = {"User-Agent": "BikeWalkJoplin/1.0 (jason.arends@gmail.com)"}
+HEADERS = {"User-Agent": USER_AGENT}
 OUTPUT_PATH = Path(__file__).resolve().parent.parent / "data" / "joplin_schools.geojson"
 
 
@@ -54,8 +55,7 @@ def main() -> int:
         "features": feats,
     }
 
-    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT_PATH.write_text(json.dumps(out))
+    write_json(OUTPUT_PATH, out)
     size_kb = OUTPUT_PATH.stat().st_size / 1024
     print(f"Wrote {len(feats)} schools to {OUTPUT_PATH}  ({size_kb:.1f} KB)")
     return 0

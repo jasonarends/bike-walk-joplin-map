@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Fetch Jasper County crash data directly from the MSHP STARS ArcGIS REST service.
+Fetch Jasper County and Joplin crash data from the MSHP STARS ArcGIS REST service.
 
 This replaces the manual XLS-download + Nominatim geocoding workflow
 (see scripts/geocode_crashes.py — superseded).
@@ -18,11 +18,18 @@ flags). Most records carry real WGS84 coordinates — no geocoding needed.
 
 OUTPUT
 ──────
-data/crashes.geojson — one Feature per crash, consumed by app.js.
+data/crashes.geojson — one Feature per crash, consumed by app.js and dashboard.js.
+
+SCOPE
+─────
+Joplin spans Jasper and Newton counties, so the query is every crash in Jasper
+County plus every crash with CITY='JOPLIN' in any county. Crashes without GPS
+coordinates are kept as features with null geometry so totals stay complete;
+consumers must handle that.
 
 USAGE
 ─────
-  python3 scripts/fetch_crashes.py                   # default: last 10 yrs, Jasper, ped + bike
+  python3 scripts/fetch_crashes.py                   # default: last 10 yrs, Jasper + Joplin, ped + bike
   python3 scripts/fetch_crashes.py --all-types       # include every ACC_TYPE (much larger)
   python3 scripts/fetch_crashes.py --years 5         # shorter rolling window
   python3 scripts/fetch_crashes.py --since 2018-01-01  # fixed start date instead of rolling
@@ -38,18 +45,19 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
-import json
 import sys
 from pathlib import Path
 
 import requests
+
+from data_file import USER_AGENT, write_json
 
 ENDPOINT = (
     "https://www.mshp.dps.missouri.gov/arcgis/rest/services/"
     "STARS_CRASHES/MapServer/0/query"
 )
 HEADERS = {
-    "User-Agent": "BikeWalkJoplin/1.0 (jason.arends@gmail.com)",
+    "User-Agent": USER_AGENT,
     "Referer": "https://www.mshp.dps.missouri.gov/TR15Map/Search",
 }
 PAGE_SIZE = 2000  # well under the server cap of 10000; keeps responses snappy
@@ -86,10 +94,15 @@ KEEP_FIELDS = [
 ]
 
 
+SCOPE_CLAUSE = "(COUNTY='JASPER' OR CITY='JOPLIN')"
+NO_COORD_THRESHOLD = 1
+
+
 def build_where(years: int, since: dt.date | None, city: str | None, ped_bike: bool) -> str:
+    """Return the ArcGIS WHERE clause for Jasper County plus Joplin in any county."""
     cutoff = (since or (dt.date.today() - dt.timedelta(days=365 * years))).isoformat()
     clauses = [
-        "COUNTY='JASPER'",
+        SCOPE_CLAUSE,
         f"ACC_DATE >= DATE '{cutoff}'",
     ]
     if city:
@@ -119,7 +132,7 @@ def query_page(where: str, offset: int) -> dict:
             "outFields": ",".join(KEEP_FIELDS),
             "returnGeometry": "true",
             "outSR": "4326",
-            "orderByFields": "ACC_DATE ASC",
+            "orderByFields": "ACC_DATE ASC, ACCIDENT ASC",
             "resultOffset": str(offset),
             "resultRecordCount": str(PAGE_SIZE),
             "f": "geojson",
@@ -130,13 +143,39 @@ def query_page(where: str, offset: int) -> dict:
     return r.json()
 
 
-def normalize_feature(f: dict) -> dict | None:
-    """Convert ms-epoch dates to ISO, drop (0,0) placeholders. Returns None to skip."""
-    coords = (f.get("geometry") or {}).get("coordinates") or [0, 0]
-    lon, lat = coords[0], coords[1]
-    # The endpoint returns 5.68e-14 for missing coords — anything near zero is bogus.
-    if abs(lon) < 1 or abs(lat) < 1:
+def extract_point(f: dict) -> list[float] | None:
+    """Return [lon, lat] for a feature, or None when the record has no usable GPS fix."""
+    coords = (f.get("geometry") or {}).get("coordinates")
+    if not coords or len(coords) < 2:
         return None
+    lon, lat = coords[0], coords[1]
+    if not isinstance(lon, (int, float)) or not isinstance(lat, (int, float)):
+        return None
+    if abs(lon) < NO_COORD_THRESHOLD or abs(lat) < NO_COORD_THRESHOLD:
+        return None
+    return [lon, lat]
+
+
+def count_unplaced(features: list[dict]) -> int:
+    """Return how many features have null geometry."""
+    return sum(1 for f in features if not f.get("geometry"))
+
+
+def build_metadata(where: str, total: int, features: list[dict], fetched: str) -> dict:
+    """Return the FeatureCollection metadata block."""
+    return {
+        "source": ENDPOINT,
+        "fetched": fetched,
+        "where": where,
+        "total_returned": total,
+        "kept": len(features),
+        "without_geometry": count_unplaced(features),
+    }
+
+
+def normalize_feature(f: dict) -> dict:
+    """Convert ms-epoch dates to ISO and return a feature; geometry is None without GPS."""
+    point = extract_point(f)
 
     props = dict(f.get("properties") or {})
     epoch = props.get("ACC_DATE")
@@ -145,12 +184,11 @@ def normalize_feature(f: dict) -> dict | None:
             dt.datetime.fromtimestamp(epoch / 1000, tz=dt.timezone.utc).date().isoformat()
         )
 
-    # Trim None/empty values
     props = {k: v for k, v in props.items() if v not in (None, "", " ")}
 
     return {
         "type": "Feature",
-        "geometry": {"type": "Point", "coordinates": [lon, lat]},
+        "geometry": {"type": "Point", "coordinates": point} if point else None,
         "properties": props,
     }
 
@@ -181,7 +219,6 @@ def main() -> int:
         return 0
 
     features: list[dict] = []
-    dropped_no_geom = 0
     offset = 0
 
     while offset < total:
@@ -190,34 +227,30 @@ def main() -> int:
         if not page_features:
             break
 
-        for f in page_features:
-            n = normalize_feature(f)
-            if n is None:
-                dropped_no_geom += 1
-            else:
-                features.append(n)
+        features.extend(normalize_feature(f) for f in page_features)
 
         offset += len(page_features)
         print(f"  fetched {offset}/{total}")
 
+    if len(features) != total:
+        print(
+            f"ERROR: expected {total} crashes, got {len(features)}. Kept the existing file."
+            " Run the script again; if it still fails, check the source's paging.",
+            file=sys.stderr,
+        )
+        return 1
+
+    fetched = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
     out = {
         "type": "FeatureCollection",
-        "metadata": {
-            "source": ENDPOINT,
-            "fetched": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-            "where": where,
-            "total_returned": total,
-            "kept": len(features),
-            "dropped_no_geometry": dropped_no_geom,
-        },
+        "metadata": build_metadata(where, total, features, fetched),
         "features": features,
     }
 
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(out))
+    write_json(args.output, out)
     size_mb = args.output.stat().st_size / 1_048_576
     print(f"\nWrote {len(features):,} features to {args.output}  ({size_mb:.1f} MB)")
-    print(f"Dropped {dropped_no_geom} records with missing GPS coords.")
+    print(f"Kept {count_unplaced(features)} records without GPS coords as null-geometry features.")
     return 0
 
 

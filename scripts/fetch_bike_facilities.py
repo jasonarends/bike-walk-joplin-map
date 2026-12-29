@@ -14,11 +14,12 @@ REQUIREMENTS
 from __future__ import annotations
 
 import datetime as dt
-import json
 import sys
 from pathlib import Path
 
 import requests
+
+from data_file import USER_AGENT, write_json
 
 LAYERS = {
     "sidewalk": (
@@ -30,7 +31,7 @@ LAYERS = {
         "Bike_Lanes_mxd_2024/MapServer/1/query"
     ),
 }
-HEADERS = {"User-Agent": "BikeWalkJoplin/1.0 (jason.arends@gmail.com)"}
+HEADERS = {"User-Agent": USER_AGENT}
 OUTPUT_PATH = Path(__file__).resolve().parent.parent / "data" / "bike_facilities.geojson"
 
 
@@ -71,8 +72,7 @@ def main() -> int:
         "features": all_features,
     }
 
-    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT_PATH.write_text(json.dumps(out))
+    write_json(OUTPUT_PATH, out)
     size_kb = OUTPUT_PATH.stat().st_size / 1024
     print(f"\nWrote {len(all_features)} features to {OUTPUT_PATH}  ({size_kb:.1f} KB)")
     return 0
