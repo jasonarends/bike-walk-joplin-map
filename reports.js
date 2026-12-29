@@ -6,13 +6,15 @@ const Reports = (() => {
   const SPAM_CHECK_TIMEOUT_MS = 15000;
   const SPAM_CHECK_POLL_MS = 200;
   const SPAM_CHECK_FAILED = 'The spam check isn’t working. Turn off any ad blocker for this site and check your connection. If that doesn’t help, reload the page.';
+  const SPAM_CHECK_NEEDS_CLICK = 'Tick the box to show you’re a person. Your report then sends by itself.';
+  const SPAM_CHECK_UNFINISHED = 'Finish the spam check above, then send again.';
   let check = null;
   let scriptFailed = false;
 
   document.getElementById('turnstile-script').addEventListener('load', () => check?.render());
   document.getElementById('turnstile-script').addEventListener('error', () => {
     scriptFailed = true;
-    check?.onFailure(SPAM_CHECK_FAILED);
+    check?.showMessage(SPAM_CHECK_FAILED);
   });
 
   function failure(userMessage) {
@@ -28,24 +30,28 @@ const Reports = (() => {
     return reports;
   }
 
-  /** Shows a new spam check inside container; onFailure receives a message to show if it can't run. */
-  function startSpamCheck(container, onFailure) {
+  /**
+   * Shows a new spam check inside container. Calls showMessage with text when the visitor needs to
+   * act, and with an empty string once the check passes.
+   */
+  function startSpamCheck(container, showMessage) {
     stopSpamCheck();
-    check = {
-      widgetId: null,
-      onFailure,
-      render() {
-        this.widgetId = turnstile.render(container, {
-          sitekey: TURNSTILE_SITE_KEY,
-          action: 'report',
-          theme: 'dark',
-          size: 'flexible',
-          'error-callback': () => { onFailure(SPAM_CHECK_FAILED); return true; },
-        });
-      },
+    const current = { widgetId: null, needsClick: false, failed: false, container, showMessage };
+    current.render = () => {
+      current.widgetId = turnstile.render(container, {
+        sitekey: TURNSTILE_SITE_KEY,
+        action: 'report',
+        theme: 'dark',
+        size: 'flexible',
+        callback: () => { current.failed = false; showMessage(''); },
+        'before-interactive-callback': () => { current.needsClick = true; },
+        'after-interactive-callback': () => { current.needsClick = false; },
+        'error-callback': () => { current.failed = true; showMessage(SPAM_CHECK_FAILED); return true; },
+      });
     };
-    if (window.turnstile) check.render();
-    else if (scriptFailed) onFailure(SPAM_CHECK_FAILED);
+    check = current;
+    if (window.turnstile) current.render();
+    else if (scriptFailed) showMessage(SPAM_CHECK_FAILED);
   }
 
   /** Removes the spam check, if one is showing. */
@@ -54,15 +60,27 @@ const Reports = (() => {
     check = null;
   }
 
+  function askForClick(current) {
+    current.showMessage(SPAM_CHECK_NEEDS_CLICK);
+    current.container.scrollIntoView({ block: 'center' });
+  }
+
   async function waitForToken(current) {
-    const deadline = Date.now() + SPAM_CHECK_TIMEOUT_MS;
+    let deadline = Date.now() + SPAM_CHECK_TIMEOUT_MS;
+    let asked = false;
     while (!scriptFailed && Date.now() < deadline) {
       if (check !== current) throw Object.assign(new Error('The form was closed'), { cancelled: true });
       const token = current.widgetId !== null && turnstile.getResponse(current.widgetId);
       if (token) return token;
+      if (current.needsClick) {
+        deadline = Date.now() + SPAM_CHECK_TIMEOUT_MS;
+        if (!asked) askForClick(current);
+        asked = true;
+      }
       await new Promise(resolve => setTimeout(resolve, SPAM_CHECK_POLL_MS));
     }
-    throw failure(SPAM_CHECK_FAILED);
+    const isBroken = scriptFailed || current.failed || current.widgetId === null;
+    throw failure(isBroken ? SPAM_CHECK_FAILED : SPAM_CHECK_UNFINISHED);
   }
 
   /**

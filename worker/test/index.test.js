@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { formatRows, moderationSql } from '../moderate.js';
+import { formatRows, moderationSql } from '../src/moderation.js';
 import worker from '../src/index.js';
 
 const SCHEMA = readFileSync(new URL('../migrations/0001_create_reports.sql', import.meta.url), 'utf8');
@@ -84,10 +85,16 @@ test('stops reading an oversized body early', async t => {
   assert.ok(sent < 200_000, `read ${sent} bytes`);
 });
 
-test('a query string is refused without reading the database', async t => {
-  const { call, env } = setUp(t);
+test('requests that would skip the cache are refused without reading the database', async t => {
+  const { env } = setUp(t);
   env.DB = { prepare: () => assert.fail('read the database') };
-  assert.equal((await call('GET', '/reports?x=1')).status, 404);
+  const get = (path, headers) => worker.fetch(new Request(`https://reports.test${path}`, { headers }), env);
+  assert.equal((await get('/reports?x=1')).status, 404);
+  const names = [
+    'x-forwarded-host', 'x-host', 'x-original-url', 'x-rewrite-url', 'forwarded', 'x-forwarded-scheme',
+    'x-http-method-override', 'x-http-method', 'x-method-override', 'cloudflare-workers-version-key',
+  ];
+  for (const name of names) assert.equal((await get('/reports', { [name]: 'a1' })).status, 404, name);
 });
 
 test('invalid reports get a reason and never reach the spam check', async t => {
@@ -127,4 +134,10 @@ test('moderation output cannot control the terminal', () => {
   const output = formatRows([{ id: 1, description: 'safe\u001b]0;title\u0007\u009b2J\u202e\nsecond', email: null }]);
   assert.equal(output, 'id: 1\ndescription: safe]0;title2J\n    second');
   assert.equal(formatRows([]), 'No matching reports.');
+});
+
+test('the moderation command explains itself when used wrongly', () => {
+  const result = spawnSync(process.execPath, [new URL('../moderate.js', import.meta.url).pathname], { encoding: 'utf8' });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Usage/);
 });

@@ -507,7 +507,7 @@ body.mobile-flow .desktop-only-field { display: none !important; }
 .form-error:empty { display: none; }
 .checkbox-label {
   display: flex; align-items: flex-start; gap: 8px;
-  margin-top: 8px; font-size: 12px; color: var(--text-muted);
+  margin-top: 8px; font-size: 12px; color: rgba(232, 236, 243, 0.78);
   cursor: pointer; line-height: 1.5;
 }
 .checkbox-label input[type="checkbox"] { width: 13px; height: 13px; margin-top: 2px; accent-color: var(--blue-light); flex-shrink: 0; }

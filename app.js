@@ -326,9 +326,8 @@ function initDrawToolbar() {
   cancelBtn.addEventListener('click', cancelDraw);
 
   document.addEventListener('keydown', e => {
-    if (e.key !== 'Escape') return;
-    if (document.getElementById('meta-panel').classList.contains('open')) discardDrawing();
-    else cancelDraw();
+    const isFormOpen = document.getElementById('meta-panel').classList.contains('open');
+    if (e.key === 'Escape' && !isFormOpen) cancelDraw();
   });
 }
 
@@ -412,12 +411,27 @@ function openMetaPanel() {
   document.getElementById('meta-success').style.display = 'none';
   document.getElementById('meta-nav').style.display = 'flex';
   showFormError('');
-  Reports.startSpamCheck(document.getElementById('spam-check'), showFormError);
+  Reports.startSpamCheck(document.getElementById('spam-check'), showSpamCheckMessage);
   document.querySelector('#submission-type .choice-btn').focus({ preventScroll: true });
 }
 
 function showFormError(message) {
   document.getElementById('form-error').textContent = message;
+}
+
+let spamCheckMessage = '';
+
+function showSpamCheckMessage(message) {
+  const isShowing = document.getElementById('form-error').textContent === spamCheckMessage;
+  if (message || isShowing) showFormError(message);
+  spamCheckMessage = message;
+}
+
+function askForChoice(groupId, message) {
+  showFormError(message);
+  const firstChoice = document.querySelector(`#${groupId} button`);
+  firstChoice.focus({ preventScroll: true });
+  firstChoice.closest('.field-group').scrollIntoView({ block: 'center' });
 }
 
 function closeMetaPanel() {
@@ -477,8 +491,9 @@ function showThanks() {
 }
 
 async function saveReport() {
-  if (!formState.type) { showFormError('Choose what you’re reporting.'); return; }
-  if (!formState.mode) { showFormError('Choose who is affected.'); return; }
+  showFormError('');
+  if (!formState.type) { askForChoice('submission-type', 'Choose what you’re reporting.'); return; }
+  if (!formState.mode) { askForChoice('mode-select', 'Choose who is affected.'); return; }
 
   const layer = pendingLayer;
   const report = readReport(layer);
@@ -486,7 +501,6 @@ async function saveReport() {
   const submitBtn = document.getElementById('meta-submit');
   submitBtn.disabled = true;
   submitBtn.textContent = 'Sending…';
-  showFormError('');
 
   try {
     await Reports.submit(report);

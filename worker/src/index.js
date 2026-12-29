@@ -3,6 +3,10 @@ import { InvalidReport, parseReport } from './report.js';
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_REPORTS = 1000;
 const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+const HEADERS_THAT_SPLIT_THE_CACHE = [
+  'x-forwarded-host', 'x-host', 'x-original-url', 'x-rewrite-url', 'forwarded',
+  'x-http-method-override', 'x-http-method', 'x-method-override', 'cloudflare-workers-version-key',
+];
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
@@ -80,10 +84,17 @@ async function createReport(request, env) {
   return json({ status: 'pending' }, 201);
 }
 
+/** Returns true if a request could skip the shared cached copy and force a database read. */
+function avoidsCache(request) {
+  const scheme = request.headers.get('x-forwarded-scheme');
+  return new URL(request.url).search !== ''
+    || HEADERS_THAT_SPLIT_THE_CACHE.some(name => request.headers.has(name))
+    || (scheme !== null && !['http', 'https'].includes(scheme));
+}
+
 async function route(request, env) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
-  const { pathname, search } = new URL(request.url);
-  if (pathname !== '/reports' || search) return json({ error: 'Not found' }, 404);
+  if (new URL(request.url).pathname !== '/reports' || avoidsCache(request)) return json({ error: 'Not found' }, 404);
   if (request.method === 'GET') return listApproved(env);
   if (request.method === 'POST') return createReport(request, env);
   return json({ error: 'Method not allowed' }, 405, { Allow: 'GET, POST, OPTIONS' });
