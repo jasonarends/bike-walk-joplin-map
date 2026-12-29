@@ -2,6 +2,7 @@ import { InvalidReport, parseReport } from './report.js';
 
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_REPORTS = 1000;
+const MAX_PENDING_COUNT = 100;
 const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 const HEADERS_THAT_SPLIT_THE_CACHE = [
   'x-forwarded-host', 'x-host', 'x-original-url', 'x-rewrite-url', 'forwarded',
@@ -18,13 +19,21 @@ function json(body, status = 200, headers = {}) {
   return Response.json(body, { status, headers: { ...CORS, 'Cache-Control': 'no-store', ...headers } });
 }
 
+async function countPending(env) {
+  const { results } = await env.DB.prepare(
+    'SELECT count(*) AS pending FROM (SELECT 1 FROM reports WHERE status = ? LIMIT ?)',
+  ).bind('pending', MAX_PENDING_COUNT).all();
+  return results[0].pending;
+}
+
 async function listApproved(env) {
   const { results } = await env.DB.prepare(
     `SELECT id, created_at, geojson, submission_type, mode, severity, description
      FROM reports WHERE status = 'approved' ORDER BY id DESC LIMIT ?`,
   ).bind(MAX_REPORTS).all();
   const reports = results.map(row => ({ ...row, geojson: JSON.parse(row.geojson) }));
-  return json({ reports }, 200, { 'Cache-Control': 'public, max-age=60, stale-if-error=0' });
+  const pending = await countPending(env);
+  return json({ reports, pending }, 200, { 'Cache-Control': 'public, max-age=60, stale-if-error=0' });
 }
 
 async function isHuman(token, request, env) {
