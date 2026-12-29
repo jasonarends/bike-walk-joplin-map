@@ -292,6 +292,7 @@ body.drawing-mode #map { cursor: crosshair !important; }
 .layer-info { display: flex; align-items: center; gap: 9px; flex: 1; min-width: 0; }
 .layer-swatch { width: 11px; height: 11px; border-radius: 3px; flex-shrink: 0; }
 .layer-name { display: block; font-size: 12px; color: var(--text-on-dark); font-weight: 500; }
+.layer-link { display: inline-block; padding: 6px 0; font-size: 12px; color: var(--blue-light); text-decoration: underline; }
 .layer-desc { display: block; font-size: 10px; color: var(--text-muted); }
 
 .layer-status { display: block; font-size: 11px; line-height: 1.35; font-weight: 600; color: #fbbf24; }

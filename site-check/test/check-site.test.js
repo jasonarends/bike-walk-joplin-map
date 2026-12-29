@@ -81,7 +81,7 @@ test('notices a layer feed that answers with no data', () => assertProblems(
 
 test('notices missing crash data', () => assertProblems(
   answer('**/data/crashes.geojson', { status: 404, body: '' }),
-  /crashes layer is missing/, /crash total is missing/, /chart-year is missing/,
+  /crashes layer is missing/, /crash total is missing/, /chart-year is missing/, /current numbers are missing/,
 ));
 
 test('notices a blocked map library', () => assertProblems(

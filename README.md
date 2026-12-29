@@ -37,6 +37,10 @@ The dashboard covers pedestrian and bicycle crashes in the city of Joplin, inclu
 | Who & How | Pedestrian versus bicycle crashes, outcomes by mode, and contributing factors. |
 | Risk & Equity | The share of bicycle crashes more than a set distance from a mapped bike lane or trail, and the schools with the most crashes nearby. |
 
+### About the data (`methodology.html`)
+
+This page explains where the numbers come from, how each figure is counted, and what the data leaves out. The map and dashboard link to it.
+
 ## How it works
 
 ```mermaid
