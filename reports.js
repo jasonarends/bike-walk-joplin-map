@@ -46,7 +46,12 @@ const Reports = (() => {
         callback: () => { current.failed = false; showMessage(''); },
         'before-interactive-callback': () => { current.needsClick = true; },
         'after-interactive-callback': () => { current.needsClick = false; },
-        'error-callback': () => { current.failed = true; showMessage(SPAM_CHECK_FAILED); return true; },
+        'error-callback': () => {
+          current.failed = true;
+          current.needsClick = false;
+          showMessage(SPAM_CHECK_FAILED);
+          return true;
+        },
       });
     };
     check = current;
