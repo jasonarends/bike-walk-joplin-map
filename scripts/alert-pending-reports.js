@@ -1,4 +1,4 @@
-const { execFileSync } = require('node:child_process');
+const { setAlert } = require('./alert-issue.js');
 
 const API_URL = 'https://bwj-reports.bwj-reports.workers.dev/reports';
 const LABEL = 'reports-waiting';
@@ -9,10 +9,6 @@ const BODY = [
   'This issue closes by itself once none are waiting. Don’t post contact details here: this page is public.',
 ].join('\n\n');
 
-function gh(...args) {
-  return execFileSync('gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
-}
-
 async function fetchPending() {
   const response = await fetch(API_URL, { signal: AbortSignal.timeout(20000) });
   if (!response.ok) throw new Error(`The reports service returned HTTP ${response.status}`);
@@ -20,21 +16,19 @@ async function fetchPending() {
 }
 
 /** Opens an issue when reports are waiting, and closes it when none are. Returns what it did. */
-function updateAlert(pending, owner, run = gh) {
+function updateAlert(pending, owner, run) {
   if (!Number.isInteger(pending) || pending < 0) {
     throw new Error('The reports service sent no count of waiting reports. Deploy the Worker, then try again.');
   }
-  const open = JSON.parse(run('issue', 'list', '--label', LABEL, '--state', 'open', '--json', 'number'));
-  if (pending > 0 && !open.length) {
-    run('label', 'create', LABEL, '--force', '--description', 'Community reports need review');
-    run('issue', 'create', '--title', TITLE, '--body', BODY, '--label', LABEL, '--assignee', owner);
-    return 'opened';
-  }
-  if (pending === 0 && open.length) {
-    for (const { number } of open) run('issue', 'close', String(number), '--comment', 'No reports are waiting.');
-    return 'closed';
-  }
-  return 'unchanged';
+  return setAlert({
+    label: LABEL,
+    description: 'Community reports need review',
+    title: TITLE,
+    body: BODY,
+    endedComment: 'No reports are waiting.',
+    owner,
+    isActive: pending > 0,
+  }, run);
 }
 
 if (require.main === module) {
@@ -43,4 +37,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { updateAlert };
+module.exports = { BODY, updateAlert };

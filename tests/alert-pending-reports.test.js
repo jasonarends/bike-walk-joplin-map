@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { updateAlert } = require('../scripts/alert-pending-reports.js');
+const { BODY, updateAlert } = require('../scripts/alert-pending-reports.js');
 
 function fakeGh(openIssues) {
   const calls = [];
@@ -20,13 +20,13 @@ test('opens one assigned issue', () => {
 });
 
 test('leaves an open issue alone while reports are still waiting', () => {
-  const { calls, run } = fakeGh([{ number: 7 }]);
+  const { calls, run } = fakeGh([{ number: 7, body: BODY }]);
   assert.equal(updateAlert(3, 'owner', run), 'unchanged');
   assert.equal(calls.length, 1);
 });
 
 test('closes the issue when nothing is waiting', () => {
-  const { calls, run } = fakeGh([{ number: 7 }]);
+  const { calls, run } = fakeGh([{ number: 7, body: BODY }]);
   assert.equal(updateAlert(0, 'owner', run), 'closed');
   assert.deepEqual(calls[1].slice(0, 3), ['issue', 'close', '7']);
 });
@@ -38,7 +38,7 @@ test('does nothing when nothing is waiting and no issue is open', () => {
 });
 
 test('fails instead of closing the issue when the count is missing', () => {
-  const { calls, run } = fakeGh([{ number: 7 }]);
+  const { calls, run } = fakeGh([{ number: 7, body: BODY }]);
   assert.throws(() => updateAlert(undefined, 'owner', run), /Deploy the Worker/);
   assert.equal(calls.length, 0);
 });

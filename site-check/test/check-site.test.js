@@ -1,0 +1,102 @@
+const assert = require('node:assert/strict');
+const { readFile } = require('node:fs/promises');
+const { createServer } = require('node:http');
+const path = require('node:path');
+const { after, before, test } = require('node:test');
+const { checkSite, checkSiteWithRetries, openBrowser } = require('../check-site.js');
+
+const ROOT = path.join(__dirname, '..', '..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.geojson': 'application/geo+json' };
+const DAY_MS = 86400000;
+let browser;
+let server;
+let siteUrl;
+
+before(async () => {
+  server = createServer(async (request, response) => {
+    const name = path.normalize(new URL(request.url, 'http://localhost').pathname);
+    try {
+      const body = await readFile(path.join(ROOT, name === '/' ? 'index.html' : name));
+      response.writeHead(200, { 'Content-Type': TYPES[path.extname(name === '/' ? 'index.html' : name)] ?? 'application/octet-stream' });
+      response.end(body);
+    } catch {
+      response.writeHead(404).end();
+    }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  siteUrl = `http://localhost:${server.address().port}/`;
+  browser = await openBrowser();
+});
+
+after(async () => {
+  await browser?.close();
+  server?.close();
+});
+
+const block = pattern => page => page.route(pattern, route => route.abort('failed'));
+const answer = (pattern, response) => page => page.route(pattern, route => route.fulfill(response));
+
+async function assertProblems(prepare, ...expected) {
+  const problems = (await checkSite(browser, siteUrl, { prepare, waitMs: 6000 })).join('\n');
+  for (const pattern of expected) assert.match(problems, pattern);
+}
+
+test('the site works', async () => {
+  assert.deepEqual(await checkSiteWithRetries(browser, siteUrl, { pauseMs: 5000 }), []);
+});
+
+test('notices a basemap that answers but draws nothing', () => assertProblems(
+  answer('**/tiles.openfreemap.org/styles/*', { json: { version: 8, sources: {}, layers: [] }, headers: { 'Access-Control-Allow-Origin': '*' } }),
+  /Map: the street map didn’t draw/, /Dashboard: the street maps didn’t draw/,
+));
+
+test('notices an outage of the reports service', () => assertProblems(
+  answer('**/*.workers.dev/**', { status: 500, body: '' }),
+  /HTTP 500/, /community reports layer is missing/, /report button is hidden/,
+));
+
+test('accepts a map without approved reports', async () => {
+  const prepare = answer('**/*.workers.dev/**', { json: { reports: [], pending: 0 }, headers: { 'Access-Control-Allow-Origin': '*' } });
+  const problems = await checkSite(browser, siteUrl, { prepare });
+  assert.deepEqual(problems.filter(problem => problem.includes('report')), []);
+});
+
+test('notices a hidden crash layer', () => assertProblems(
+  page => page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
+    document.head.insertAdjacentHTML('beforeend', '<style>#crashes-layer-item { display: none !important }</style>');
+  })),
+  /crash layer isn’t offered/,
+));
+
+test('keeps each problem on one line without control characters', async () => {
+  const prepare = page => page.addInitScript(() => setTimeout(() => { throw new Error('a\0b\n::warning::x'); }));
+  const problems = await checkSite(browser, siteUrl, { prepare });
+  assert.ok(problems.includes('Map: script error: a b ::warning::x'), problems.join('\n'));
+});
+
+test('notices a layer feed that answers with no data', () => assertProblems(
+  answer('**/BikePedInput_Line/**', { json: { type: 'FeatureCollection', features: [] }, headers: { 'Access-Control-Allow-Origin': '*' } }),
+  /route suggestions layer is missing or empty/,
+));
+
+test('notices missing crash data', () => assertProblems(
+  answer('**/data/crashes.geojson', { status: 404, body: '' }),
+  /crashes layer is missing/, /crash total is missing/, /chart-year is missing/,
+));
+
+test('notices a blocked map library', () => assertProblems(
+  block('**/leaflet@*/dist/leaflet.js'),
+  /Map: script error/, /loading screen stays up/,
+));
+
+test('notices a library that no longer matches its pinned hash', () => assertProblems(
+  answer('**/chart.js@*/**', { body: 'changed', contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' } }),
+  /Dashboard: .*integrity/,
+));
+
+test('notices old data', async () => {
+  const all = await checkSite(browser, siteUrl, { now: Date.now() + 40 * DAY_MS });
+  const problems = all.filter(problem => problem.startsWith('Data:'));
+  assert.equal(problems.length, 3);
+  assert.match(problems[0], /crashes\.geojson is \d+ days old/);
+});

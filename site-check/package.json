@@ -1,0 +1,12 @@
+{
+  "name": "bwj-site-check",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "check": "node run.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "playwright-core": "1.66.1"
+  }
+}
