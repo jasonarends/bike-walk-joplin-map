@@ -1,95 +1,180 @@
-# Bike Walk Joplin — Community Safety Map
+# Bike Walk Joplin community safety map
 
-Community-powered bike and pedestrian safety map for Joplin, MO. Built with Leaflet.js + OpenStreetMap, live data from JATSO/ArcGIS, hosted on GitHub Pages.
+A map and a dashboard that show where people walking and biking in Joplin, Missouri, have been hurt, where the city has bike lanes, and where residents say streets feel unsafe. Anyone can add a report to the map. A person reviews each report before it appears.
 
-## Pages
+The project is a static website with no build step. A scheduled script keeps the crash data current. A small Cloudflare service collects community reports. Automated checks watch the third-party code, the report queue, and the live site.
 
-| File | Description |
+- **Map:** <https://jasonarends.github.io/bike-walk-joplin-map/>
+- **Dashboard:** <https://jasonarends.github.io/bike-walk-joplin-map/dashboard.html>
+
+## What each page shows
+
+### Map (`index.html`)
+
+The map has layers that you can turn on and off. A bar at the top counts the first four:
+
+- **Problem Reports** and **Route Suggestions:** community input from JATSO, loaded from its ArcGIS service.
+- **Bike Lanes & Trails:** the City of Joplin's 2024 bike lane inventory.
+- **BWJ Reports:** pins, routes, and areas that people submit on this site.
+- **Schools:** Joplin K-12 schools with a 1-mile walk zone.
+- **Crash Hotspots:** pedestrian and bicycle crashes in Jasper County and Joplin.
+
+If a layer fails to load, the map marks it as unavailable instead of failing silently.
+
+### Dashboard (`dashboard.html`)
+
+The dashboard covers pedestrian and bicycle crashes in the city of Joplin, including the part in Newton County. It has five tabs:
+
+| Tab | What it shows |
 |---|---|
-| `index.html` | Interactive community safety map |
-| `dashboard.html` | 10-year crash data dashboard (5 tabs: Overview, When, Where, Who & How, Risk & Equity) |
+| Overview | Totals for crashes, deaths, and injuries; days since the last death; injury and fatal crashes by year; the Jasper County total. |
+| When | Crashes by time of day, day of week, lighting condition, and month; pedestrian and bicycle crashes year over year. |
+| Where | A map of crashes with coordinates, ranked intersections, and ranked corridors. |
+| Who & How | Pedestrian versus bicycle crashes, outcomes by mode, and contributing factors. |
+| Risk & Equity | The share of bicycle crashes more than a set distance from a mapped bike lane or trail, and the schools with the most crashes nearby. |
 
-The dashboard reads `data/crashes.geojson` directly — re-run `scripts/fetch_crashes.py` to refresh it, and the dashboard updates automatically on next page load.
+## How it works
 
-`data/crashes.geojson` holds every pedestrian and bicycle crash in Jasper County plus every crash in the city of Joplin, including the part of Joplin in Newton County. Crashes without GPS coordinates stay in the file with `null` geometry, so code that reads the file must handle a missing point. The dashboard reports the city of Joplin (both counties) and shows the Jasper County total on the Overview tab.
+```mermaid
+flowchart LR
+    subgraph Sources
+        MSHP[MSHP STARS crashes]
+        CITY[City of Joplin GIS]
+        NCES[NCES schools]
+        JATSO[JATSO ArcGIS]
+    end
+    BOX[Always-on machine<br/>Python refresh, twice weekly]
+    REPO[(GitHub repo<br/>data/*.geojson)]
+    PAGES[GitHub Pages<br/>static site]
+    WORKER[Cloudflare Worker + D1<br/>Turnstile check]
+    GHA[GitHub Actions]
 
-### Tests
+    MSHP --> BOX
+    CITY --> BOX
+    NCES --> BOX
+    BOX -->|commits data| REPO
+    REPO --> PAGES
+    JATSO --> PAGES
+    PAGES <-->|reports| WORKER
+    GHA -.->|alerts and checks| REPO
+    GHA -.->|checks| PAGES
+    GHA -.->|counts pending reports| WORKER
+```
+
+- **Static site, no build step.** `index.html` and `dashboard.html` load plain JavaScript and CSS. GitHub Pages serves the files from the `main` branch.
+- **Data refresh.** On an always-on machine, `scripts/update_crashes.sh` runs twice weekly. It pulls the repo, runs the three fetch scripts, and commits and pushes any changed `data/*.geojson` file.
+- **Community reports.** A Cloudflare Worker in `worker/` stores reports in a D1 database. Cloudflare Turnstile checks each submission for spam. Reports stay pending until the owner approves them.
+- **Pinned third-party code.** Every library loaded from a CDN uses an exact version and a `sha384` integrity hash. The `Check CDN pins` workflow runs `scripts/check_cdn_pins.py` on every pull request and push to `main`. The Turnstile script is the one exception, because Cloudflare updates it in place.
+- **Report alert.** Every three hours, the `Report alert` workflow opens a GitHub issue when reports are waiting for review. It closes the issue when none are left.
+- **Site check.** Each day, the `Site check` workflow loads the live site in a browser and opens an issue when something breaks. On pull requests, it checks the branch and confirms that the check notices broken pages.
+
+## Data sources and limits
+
+| Data | Source | Fetched by |
+|---|---|---|
+| Crashes | [Missouri State Highway Patrol STARS](https://www.mshp.dps.missouri.gov/TR15Map/Search), through its public ArcGIS service | `scripts/fetch_crashes.py` |
+| Bike lanes and trails | City of Joplin GIS, 2024 inventory | `scripts/fetch_bike_facilities.py` |
+| Schools | NCES EDGE 2023-24 school locations | `scripts/fetch_schools.py` |
+| Community input | JATSO ArcGIS feature services | Loaded in the browser by `app.js` |
+
+Keep these limits in mind when you read the numbers:
+
+- **Police-reported crashes only.** A crash that no officer reported isn't in the data. Near misses and unreported injuries don't appear.
+- **Pedestrian and bicycle crashes only.** The default fetch keeps crashes with the type `Pedestrian` or `Pedalcycle`. It covers a rolling 10-year window.
+- **Some crashes have no coordinates.** The fetch keeps them in `data/crashes.geojson` with `null` geometry so totals stay complete. The maps, the bike-lane figure, and the school counts leave them out. The dashboard states how many each view omits. Code that reads the file must handle a missing point.
+- **Geography.** The fetch gets every crash in Jasper County and every crash in the city of Joplin in any county. The dashboard reports the city of Joplin and shows the Jasper County total on the Overview tab.
+- **Property-damage crashes aren't charted by year.** State records for recent years look incomplete, and the cause isn't confirmed. The dashboard explains this under the yearly chart.
+- **Distance from a bike lane isn't cause.** The Risk & Equity tab says so next to its headline figure.
+- **Bike lane data is a 2024 snapshot** and covers only lanes and trails the city has mapped.
+
+## Run it locally
+
+You need Python 3 and Node.js 22.19 or later.
+
+1. Serve the site from the repository root. The pages fetch `data/*.geojson`, so opening the files directly doesn't work:
+
+   ```bash
+   python3 -m http.server 8000
+   ```
+
+2. Open `http://localhost:8000/` for the map or `http://localhost:8000/dashboard.html` for the dashboard.
+
+A local copy shows the approved community reports, but it can't send new ones, because the Worker accepts reports only from the live site's address.
+
+## Tests
+
+To run the Python and dashboard tests from the repository root:
 
 ```bash
-pip install pytest requests && python3 -m pytest
+pip install pytest requests
+python3 -m pytest
 node --test tests/*.test.js
 ```
 
-### Automated refresh (cron)
+To run the CDN pin check tests and the check itself:
 
-On an always-on machine:
+```bash
+python3 -m unittest discover -s scripts -p 'test_check_cdn_pins.py'
+python3 scripts/check_cdn_pins.py
+```
+
+To run the Worker tests:
+
+```bash
+cd worker
+npm ci --ignore-scripts && npm test
+```
+
+To run the site check tests, you need Chrome. If Chrome isn't installed, set `CHROME_PATH` to a Chromium binary:
+
+```bash
+cd site-check
+npm ci --ignore-scripts && npm test
+```
+
+## Refresh the data
+
+To refresh all three data files by hand, run these commands from the repository root:
+
+```bash
+pip install requests
+python3 scripts/fetch_crashes.py
+python3 scripts/fetch_bike_facilities.py
+python3 scripts/fetch_schools.py
+```
+
+`fetch_crashes.py` accepts these options:
+
+| Option | Effect |
+|---|---|
+| `--years N` | Sets the rolling window to N years. |
+| `--since YYYY-MM-DD` | Starts at a fixed date instead of a rolling window. |
+| `--city NAME` | Limits the fetch to one city. |
+| `--all-types` | Includes every crash type, not only pedestrian and bicycle. The file is much larger. |
+| `--dry-run` | Counts crashes without writing a file. |
+| `--output PATH` | Writes to a different file. |
+
+### Schedule the refresh
+
+On an always-on machine, clone the repository and set a commit identity for the bot:
 
 ```bash
 git clone git@github.com:jasonarends/bike-walk-joplin-map.git ~/repos/bike-walk-joplin-map
 cd ~/repos/bike-walk-joplin-map
 git config user.name  "BWJ Data Bot"
-git config user.email "your-bot@example.com"
+git config user.email "BOT_EMAIL"
 pip3 install --user requests
 ```
 
-Add to `crontab -e` (twice weekly):
+Replace `BOT_EMAIL` with the address the bot commits under.
+
+Add this line with `crontab -e` to run the refresh at 04:15 on Mondays and Thursdays:
 
 ```cron
 15 4 * * 1,4  cd ~/repos/bike-walk-joplin-map && scripts/update_crashes.sh >> ~/bwj-update.log 2>&1
 ```
 
-`scripts/update_crashes.sh` runs `git pull → fetch → commit-if-changed → push`.
-
-By default the fetch is a **rolling 10-year window**. For a fixed start date, pass `--since`:
-
-```cron
-15 4 * * 1,4  cd ~/repos/bike-walk-joplin-map && scripts/update_crashes.sh --since 2018-01-01 >> ~/bwj-update.log 2>&1
-```
-
-## Features
-
-- Live JATSO data (point reports, route suggestions, existing bike facilities) via ArcGIS REST API
-- Community reports: people place a pin, line, or area, and each report is reviewed before it appears
-- Schools layer with 1-mile walkable zone circles (OpenStreetMap / Overpass API)
-- Toggleable layers with live stat counters
-- Fully responsive — mobile slide-up panel, desktop slide-in panel
-
-## Setup
-
-### 1. Confirm ArcGIS bike infrastructure URL
-
-The `bikeInfra` URL in `DATA_SOURCES` may need its org ID updated. To find it:
-- Open the [JATSO reporter app](https://craftontull.maps.arcgis.com/apps/instant/reporter/index.html?appid=f3c3efd9a9a245c7a1979e85354b0586)
-- Open browser devtools → Network tab
-- Filter by "FeatureServer" — copy the correct URL for JATSO_Bike_Paths layer 4
-
-### 2. Deploy to GitHub Pages
-
-```bash
-git init
-git add .
-git commit -m "init: BWJ community safety map"
-gh repo create bike-walk-joplin-map --public --source=. --push
-```
-
-Then in the GitHub repo: **Settings → Pages → Deploy from branch → main / root**
-
-The site will be live at `https://[your-username].github.io/bike-walk-joplin-map/`
-
-### 3. Embed in Squarespace
-
-In Squarespace, add a **Code Block** or **Embed Block**:
-
-```html
-<iframe
-  src="https://[your-username].github.io/bike-walk-joplin-map/"
-  width="100%"
-  height="600"
-  style="border:none; border-radius:8px;"
-  loading="lazy"
-  title="Bike Walk Joplin Community Safety Map">
-</iframe>
-```
+The script runs `git pull --ff-only`, runs the three fetch scripts, and commits and pushes only if a data file changed. Arguments pass through to `fetch_crashes.py`. For example, `scripts/update_crashes.sh --since 2018-01-01` uses a fixed start date.
 
 ## Community reports
 
@@ -104,15 +189,35 @@ You need Node.js 22.19 or later. Run these commands in `worker/`:
 |---|---|
 | Install | `npm ci` |
 | Run the tests | `npm test` |
+| Run the Worker locally | `npm run dev` |
 | List pending reports, including contact details | `npm run moderate -- list` |
 | Approve or reject a report | `npm run moderate -- approve ID` or `npm run moderate -- reject ID` |
 | Apply database changes | `npm run migrate` |
 | Deploy | `npm run deploy` |
 
+In the table, `ID` is a report's ID from the `list` output. Add `--local` to use the local database.
+
 Every three hours, the `Report alert` workflow checks for waiting reports. It opens an issue assigned to the repository owner when there are any, and closes the issue when none are left. The issue never shows what a report says or who sent it.
 
 The Worker needs one secret, `TURNSTILE_SECRET`. To set it, run `npx wrangler secret put TURNSTILE_SECRET`.
 
-## Data sharing
+## Embed the map
 
-JATSO data remains accessible directly via the ArcGIS REST endpoints documented in `app.js`.
+To embed the map in another site, such as Squarespace, add an embed block with this iframe:
+
+```html
+<iframe
+  src="https://jasonarends.github.io/bike-walk-joplin-map/"
+  width="100%"
+  height="600"
+  style="border:none; border-radius:8px;"
+  loading="lazy"
+  title="Bike Walk Joplin Community Safety Map">
+</iframe>
+```
+
+## License
+
+The code is available under the [MIT License](LICENSE).
+
+The license doesn't cover the Bike Walk Joplin logo (`logo.svg`) or the source data. The data belongs to MSHP, the City of Joplin, NCES, and JATSO, and each provider sets its own terms.

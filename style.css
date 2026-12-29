@@ -75,6 +75,13 @@ html, body {
   transition: color 0.15s, background 0.15s;
 }
 .nav-link:hover { color: var(--text-on-dark); background: rgba(255,255,255,0.08); }
+.page-link {
+  display: inline-block; padding: 7px 12px;
+  font-size: 13px; font-weight: 600; white-space: nowrap;
+  color: #fff; text-decoration: none;
+  border: 1px solid rgba(255,255,255,0.45); border-radius: 6px;
+}
+.page-link:hover { background: rgba(255,255,255,0.12); text-decoration: none; }
 
 /* ---- Stats Bar ---- */
 #stats-bar {
