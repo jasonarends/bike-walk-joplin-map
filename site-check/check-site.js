@@ -3,14 +3,21 @@ const { chromium } = require('playwright-core');
 const LIVE_URL = 'https://jasonarends.github.io/bike-walk-joplin-map/';
 const DEFAULT_WAIT_MS = 30000;
 const MAX_DATA_AGE_DAYS = 10;
+const MAX_PROBLEM_CHARS = 500;
+const MAX_PROBLEMS = 50;
 const DATA_FILES = ['crashes', 'bike_facilities', 'joplin_schools'];
 const TABS = ['overview', 'when', 'where', 'who', 'risk'];
+
+/** Returns text as one short line without control characters. */
+function toLine(text) {
+  return text.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').slice(0, MAX_PROBLEM_CHARS);
+}
 
 /** Opens Chrome: the one at CHROME_PATH, or the installed one. */
 function openBrowser() {
   const { CHROME_PATH } = process.env;
   return chromium.launch({
-    ...(CHROME_PATH ? { executablePath: CHROME_PATH } : { channel: 'chrome' }),
+    ...(CHROME_PATH ? { executablePath: CHROME_PATH } : { channel: 'chrome', chromiumSandbox: true }),
     args: ['--enable-unsafe-swiftshader'],
   });
 }
@@ -72,16 +79,18 @@ async function checkMap(browser, siteUrl, options) {
       const loading = document.getElementById('map-loading');
       return !loading || !loading.checkVisibility({ opacityProperty: true });
     });
+    await expect('the crash layer isn’t offered', () => document.getElementById('crashes-layer-item').checkVisibility());
     await page.evaluate(() => ['toggle-schools', 'toggle-crashes'].forEach(id => document.getElementById(id).click()));
     const layers = {
       points: 'JATSO reports', lines: 'route suggestions', infra: 'bike facilities',
-      bwj: 'community reports', schools: 'schools', crashes: 'crashes',
+      schools: 'schools', crashes: 'crashes',
     };
     await Promise.all(Object.entries(layers).map(([key, label]) => expect(
       `the ${label} layer is missing or empty`,
       layer => layerGroups[layer]?.getLayers().length > 0 && map.hasLayer(layerGroups[layer]),
       key,
     )));
+    await expect('the community reports layer is missing', () => layerState.bwj === 'ready' && map.hasLayer(layerGroups.bwj));
     await expect('the report button is hidden', () => document.getElementById('add-btn').checkVisibility());
     await expect('the street map didn’t draw', areBasemapsDrawn, 1);
   } catch (error) {
@@ -147,7 +156,7 @@ async function checkSite(browser, siteUrl, { prepare = async () => {}, now = Dat
     checkDashboard(browser, siteUrl, options),
     checkDataAge(siteUrl, options),
   ]);
-  return [...new Set(results.flat())];
+  return [...new Set(results.flat().map(toLine))].slice(0, MAX_PROBLEMS);
 }
 
 /** Checks the site up to attempts times, and returns the last list of problems. */

@@ -41,6 +41,7 @@ test('text from a broken page can’t leave the code block', () => {
   assert.equal(bodyOf(calls.at(-1)).match(/```/g).length, 2);
 });
 
-test('a check that saved no result counts as a problem', () => {
-  assert.equal(readProblems('/no/such/file').length, 1);
+test('a check that reported nothing counts as a problem', () => {
+  assert.equal(readProblems('').length, 1);
+  assert.deepEqual(readProblems('[]'), []);
 });

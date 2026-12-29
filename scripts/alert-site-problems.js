@@ -1,12 +1,11 @@
-const { existsSync, readFileSync } = require('node:fs');
 const { setAlert } = require('./alert-issue.js');
 
 const MAX_BODY_CHARS = 20000;
 const UNFINISHED = ['The check didn’t finish, so the site’s state is unknown.'];
 
-/** Returns the problems saved by the site check, or a single problem when it saved none. */
-function readProblems(resultFile) {
-  return existsSync(resultFile) ? JSON.parse(readFileSync(resultFile, 'utf8')) : UNFINISHED;
+/** Returns the problems the site check reported as JSON, or a single problem when it reported nothing. */
+function readProblems(json) {
+  return json ? JSON.parse(json) : UNFINISHED;
 }
 
 /** Opens or updates an issue listing the problems, and closes it when there are none. Returns what it did. */
@@ -24,8 +23,8 @@ function updateAlert(problems, { owner, runUrl }, run) {
 }
 
 if (require.main === module) {
-  const { GITHUB_REPOSITORY_OWNER: owner, RUN_URL: runUrl } = process.env;
-  console.log(`Alert ${updateAlert(readProblems(process.argv[2]), { owner, runUrl })}`);
+  const { GITHUB_REPOSITORY_OWNER: owner, PROBLEMS, RUN_URL: runUrl } = process.env;
+  console.log(`Alert ${updateAlert(readProblems(PROBLEMS), { owner, runUrl })}`);
 }
 
 module.exports = { readProblems, updateAlert };

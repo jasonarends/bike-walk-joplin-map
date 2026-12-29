@@ -55,6 +55,25 @@ test('notices an outage of the reports service', () => assertProblems(
   /HTTP 500/, /community reports layer is missing/, /report button is hidden/,
 ));
 
+test('accepts a map without approved reports', async () => {
+  const prepare = answer('**/*.workers.dev/**', { json: { reports: [], pending: 0 }, headers: { 'Access-Control-Allow-Origin': '*' } });
+  const problems = await checkSite(browser, siteUrl, { prepare });
+  assert.deepEqual(problems.filter(problem => problem.includes('report')), []);
+});
+
+test('notices a hidden crash layer', () => assertProblems(
+  page => page.addInitScript(() => addEventListener('DOMContentLoaded', () => {
+    document.head.insertAdjacentHTML('beforeend', '<style>#crashes-layer-item { display: none !important }</style>');
+  })),
+  /crash layer isn’t offered/,
+));
+
+test('keeps each problem on one line without control characters', async () => {
+  const prepare = page => page.addInitScript(() => setTimeout(() => { throw new Error('a\0b\n::warning::x'); }));
+  const problems = await checkSite(browser, siteUrl, { prepare });
+  assert.ok(problems.includes('Map: script error: a b ::warning::x'), problems.join('\n'));
+});
+
 test('notices a layer feed that answers with no data', () => assertProblems(
   answer('**/BikePedInput_Line/**', { json: { type: 'FeatureCollection', features: [] }, headers: { 'Access-Control-Allow-Origin': '*' } }),
   /route suggestions layer is missing or empty/,
@@ -76,7 +95,8 @@ test('notices a library that no longer matches its pinned hash', () => assertPro
 ));
 
 test('notices old data', async () => {
-  const problems = await checkSite(browser, siteUrl, { now: Date.now() + 40 * DAY_MS });
+  const all = await checkSite(browser, siteUrl, { now: Date.now() + 40 * DAY_MS });
+  const problems = all.filter(problem => problem.startsWith('Data:'));
   assert.equal(problems.length, 3);
   assert.match(problems[0], /crashes\.geojson is \d+ days old/);
 });
