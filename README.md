@@ -7,6 +7,10 @@ The project is a static website with no build step. A scheduled script keeps the
 - **Map:** <https://jasonarends.github.io/bike-walk-joplin-map/>
 - **Dashboard:** <https://jasonarends.github.io/bike-walk-joplin-map/dashboard.html>
 
+| Map | Dashboard |
+|---|---|
+| [![Map of Joplin with crashes, bike lanes, and community reports](docs/map.png)](https://jasonarends.github.io/bike-walk-joplin-map/) | [![Dashboard overview with crash, death, and injury totals](docs/dashboard.png)](https://jasonarends.github.io/bike-walk-joplin-map/dashboard.html) |
+
 ## What each page shows
 
 ### Map (`index.html`)
