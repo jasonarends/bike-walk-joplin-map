@@ -23,7 +23,7 @@ The map has layers that you can turn on and off. A bar at the top counts the fir
 - **Schools:** Joplin K-12 schools with a 1-mile walk zone.
 - **Crash Hotspots:** pedestrian and bicycle crashes in Jasper County and Joplin.
 
-If a layer fails to load, the map marks it as unavailable instead of failing silently.
+If a layer fails to load, the map says so instead of failing silently.
 
 ### Dashboard (`dashboard.html`)
 
