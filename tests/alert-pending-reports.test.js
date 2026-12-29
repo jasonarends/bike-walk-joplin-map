@@ -11,11 +11,11 @@ function fakeGh(openIssues) {
   return { calls, run };
 }
 
-test('opens one assigned issue that shows only the count', () => {
+test('opens one assigned issue', () => {
   const { calls, run } = fakeGh([]);
   assert.equal(updateAlert(2, 'owner', run), 'opened');
   const create = calls.find(args => args[0] === 'issue' && args[1] === 'create');
-  assert.equal(create[create.indexOf('--title') + 1], '2 community reports are waiting for review');
+  assert.equal(create[create.indexOf('--title') + 1], 'Community reports are waiting for review');
   assert.equal(create[create.indexOf('--assignee') + 1], 'owner');
 });
 

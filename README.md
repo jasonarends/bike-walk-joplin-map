@@ -109,7 +109,7 @@ You need Node.js 22.19 or later. Run these commands in `worker/`:
 | Apply database changes | `npm run migrate` |
 | Deploy | `npm run deploy` |
 
-Every three hours, the `Report alert` workflow checks for waiting reports. It opens an issue assigned to the repository owner when there are any, and closes the issue when none are left. The issue shows only the number of reports.
+Every three hours, the `Report alert` workflow checks for waiting reports. It opens an issue assigned to the repository owner when there are any, and closes the issue when none are left. The issue never shows what a report says or who sent it.
 
 The Worker needs one secret, `TURNSTILE_SECRET`. To set it, run `npx wrangler secret put TURNSTILE_SECRET`.
 
