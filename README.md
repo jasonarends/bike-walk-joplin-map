@@ -95,7 +95,7 @@ In Squarespace, add a **Code Block** or **Embed Block**:
 
 Reports live in a Cloudflare D1 database behind the Worker in `worker/`. The map reads and sends reports through `reports.js`.
 
-- `GET /reports` returns approved reports only, never a name or email, and the number of reports waiting for review.
+- `GET /reports` returns approved reports only, never a name or email, and the number of reports waiting for review, up to 100.
 - `POST /reports` checks the report and its Turnstile token, then stores it as pending.
 
 You need Node.js 22.19 or later. Run these commands in `worker/`:

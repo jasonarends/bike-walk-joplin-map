@@ -51,6 +51,13 @@ test('a new report waits for approval, then appears without private fields', asy
   assert.equal(sqlite.prepare('SELECT email FROM reports').get().email, PRIVATE.email);
 });
 
+test('counting waiting reports stops at 100', async t => {
+  const { sqlite, call } = setUp(t);
+  const insert = sqlite.prepare("INSERT INTO reports (geojson, submission_type, mode) VALUES ('{}', 'problem', 'both')");
+  for (let i = 0; i < 101; i++) insert.run();
+  assert.equal((await (await call('GET')).json()).pending, 100);
+});
+
 test('rejected reports stay hidden', async t => {
   const { sqlite, call } = setUp(t);
   await call('POST', '/reports', REPORT);

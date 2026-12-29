@@ -2,6 +2,7 @@ import { InvalidReport, parseReport } from './report.js';
 
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_REPORTS = 1000;
+const MAX_PENDING_COUNT = 100;
 const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 const HEADERS_THAT_SPLIT_THE_CACHE = [
   'x-forwarded-host', 'x-host', 'x-original-url', 'x-rewrite-url', 'forwarded',
@@ -21,7 +22,7 @@ function json(body, status = 200, headers = {}) {
 async function countPending(env) {
   const { results } = await env.DB.prepare(
     'SELECT count(*) AS pending FROM (SELECT 1 FROM reports WHERE status = ? LIMIT ?)',
-  ).bind('pending', MAX_REPORTS).all();
+  ).bind('pending', MAX_PENDING_COUNT).all();
   return results[0].pending;
 }
 
