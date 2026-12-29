@@ -34,6 +34,12 @@ class CheckHtmlTest(unittest.TestCase):
         html = '<link href="https://fonts.googleapis.com/css2?family=Work+Sans" rel="stylesheet">'
         self.assertEqual(check_html(html), [])
 
+    def test_only_the_exact_turnstile_script_is_exempt(self):
+        url = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+        self.assertEqual(check_html(f'<script src="{url}"></script>'), [])
+        for other in (url.replace("api.js", "other.js"), url.replace("https", "http"), url + "&x=1"):
+            self.assertTrue(check_html(f'<script src="{other}"></script>'), other)
+
     def test_preconnect_ignored(self):
         self.assertEqual(check_html('<link rel="preconnect" href="https://unpkg.com">'), [])
 

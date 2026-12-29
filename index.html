@@ -283,23 +283,6 @@
             </div>
           </div>
 
-          <!-- Photo upload -->
-          <div class="field-group">
-            <label class="field-label">Photo <span class="field-optional">(optional)</span></label>
-            <div class="photo-upload-area" id="photo-upload-area">
-              <input type="file" id="photo-input" accept="image/*" capture="environment" class="photo-input-hidden">
-              <div class="photo-placeholder" id="photo-placeholder">
-                <svg viewBox="0 0 48 48" fill="none"><rect x="4" y="10" width="40" height="30" rx="3" stroke="currentColor" stroke-width="2"/><circle cx="24" cy="25" r="7" stroke="currentColor" stroke-width="2"/><path d="M18 10l3-4h6l3 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                <p>Click or drag to upload</p>
-                <span>JPG, PNG, HEIC · max 10MB</span>
-              </div>
-              <div class="photo-preview" id="photo-preview" style="display:none">
-                <img id="photo-preview-img" src="" alt="Preview">
-                <button class="remove-photo-btn" id="remove-photo">Remove</button>
-              </div>
-            </div>
-          </div>
-
           <!-- Contact -->
           <div class="field-group desktop-only-field">
             <label class="field-label" for="name-input">Name <span class="field-optional">(optional)</span></label>
@@ -312,7 +295,10 @@
               <input type="checkbox" id="followup-check">
               <span>Bike Walk Joplin may follow up with me</span>
             </label>
+            <p class="field-help">Your name and email are never shown on the map.</p>
           </div>
+
+          <div id="spam-check" class="field-group"></div>
 
         </div>
 
@@ -325,8 +311,8 @@
                 <path d="M18 32l10 10 18-18" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
             </div>
-            <h2>Added to the map!</h2>
-            <p>Your report is saved and visible to Bike Walk Joplin. We use every submission to advocate for safer streets.</p>
+            <h2>Thanks for your report!</h2>
+            <p>Bike Walk Joplin will review it before it appears on the map. We use every report to advocate for safer streets.</p>
             <button class="btn-primary" id="add-another">Add another</button>
           </div>
         </div>
@@ -335,7 +321,7 @@
 
       <div class="form-nav" id="meta-nav">
         <button class="btn-secondary" id="meta-cancel">Discard</button>
-        <button class="btn-primary" id="meta-submit">Save to Map</button>
+        <button class="btn-primary" id="meta-submit">Send Report</button>
       </div>
 
     </div>
@@ -364,7 +350,7 @@
         <div class="how-item">
           <span class="how-num">02</span>
           <h3>Draw on the Map</h3>
-          <p>Use "Add to Map" to place a pin, draw a multi-segment route, or outline a problem area. Then add context — type, description, photos.</p>
+          <p>Use "Add to Map" to place a pin, draw a multi-segment route, or outline a problem area. Then say what's there and why it matters. We review each report before it appears on the map.</p>
         </div>
         <div class="how-item">
           <span class="how-num">03</span>
@@ -374,7 +360,7 @@
         <div class="how-item">
           <span class="how-num">04</span>
           <h3>Open Data</h3>
-          <p>All community submissions are stored in a public database that JATSO, the city, and other partners can query — just like the ArcGIS data.</p>
+          <p>Reports on this map are public, so JATSO, the city, and other partners can use them too. Names and emails stay private.</p>
         </div>
       </div>
     </div>
@@ -385,8 +371,9 @@
   <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js" integrity="sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF" crossorigin="anonymous"></script>
   <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js" integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS" crossorigin="anonymous"></script>
   <script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.20.9/dist/leaflet-geoman.min.js" integrity="sha384-CtV/nxayDMRlDEsj59fOiHgZYntsdivGwdwPGXj7mwCL3at5XZEe9k9bmmvx8uCj" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
+  <script id="turnstile-script" src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async></script>
   <script src="basemap.js"></script>
+  <script src="reports.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

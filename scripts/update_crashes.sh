@@ -14,19 +14,13 @@
 #   2. run the three fetch scripts: crashes (with passthrough args), bike
 #      facilities, and Joplin schools
 #   3. if any of the data/*.geojson files actually changed, commit + push
-#   4. ping the Supabase REST API to reset the 7-day inactivity timer
 #
 # Exit codes:
 #   0 success (with or without a data change)
-#   non-zero if the crash fetch, git, or supabase steps fail; a failed crash
+#   non-zero if the crash fetch or git steps fail; a failed crash
 #   fetch still lets the later steps run
 
 set -euo pipefail
-
-# ── Config ────────────────────────────────────────────────────────────────
-# Publishable Supabase creds — already public in app.js, safe to embed here.
-SUPABASE_URL="${SUPABASE_URL:-https://fyqgkqmabbzgufdzrzzy.supabase.co}"
-SUPABASE_KEY="${SUPABASE_KEY:-sb_publishable_bG7sx_kuaCwefhByYTB80Q_rsNE5gbX}"
 
 # ── Setup ─────────────────────────────────────────────────────────────────
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -75,19 +69,6 @@ else
   git commit -m "data: refresh $(printf '%s, ' "${changed[@]##*/}" | sed 's/, $//') ($(date -u +%Y-%m-%d))"
   git push
   log "pushed"
-fi
-
-# ── 4. Supabase keepalive ─────────────────────────────────────────────────
-log "pinging Supabase to reset inactivity timer"
-http_status=$(curl -s -o /dev/null -w "%{http_code}" \
-  -H "apikey: $SUPABASE_KEY" \
-  -H "Authorization: Bearer $SUPABASE_KEY" \
-  "$SUPABASE_URL/rest/v1/reports?select=id&limit=1")
-
-if [[ "$http_status" =~ ^2 ]]; then
-  log "supabase ping ok ($http_status)"
-else
-  log "WARN: supabase ping returned $http_status"
 fi
 
 log "=== done ==="

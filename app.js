@@ -3,9 +3,6 @@
 // =====================================================
 
 // ---- Config ----
-const SUPABASE_URL = 'https://fyqgkqmabbzgufdzrzzy.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_bG7sx_kuaCwefhByYTB80Q_rsNE5gbX';
-
 const DATA_SOURCES = {
   jatsoPoints: 'https://services6.arcgis.com/6TZ2wV0tqNiq5bdQ/arcgis/rest/services/BikePedInput_Jatso/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson',
   jatsoLines:  'https://services6.arcgis.com/6TZ2wV0tqNiq5bdQ/arcgis/rest/services/BikePedInput_Line/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson',
@@ -17,9 +14,6 @@ const DATA_SOURCES = {
   // NCES EDGE 2023-24 school geocodes — authoritative federal data, updated annually
   schools:   'https://nces.ed.gov/opengis/rest/services/K12_School_Locations/EDGE_GEOCODE_PUBLICSCH_2324/MapServer/0/query?where=CITY+%3D+%27JOPLIN%27+AND+STATE+%3D+%27MO%27&outFields=*&f=geojson',
 };
-
-// ---- Supabase client ----
-const db = window.supabase?.createClient(SUPABASE_URL, SUPABASE_KEY) ?? null;
 
 const LOAD_TIMEOUT_MS = 15000;
 const LOCAL_DATA = {
@@ -42,7 +36,6 @@ const JOPLIN = [37.0842, -94.5133];
 let map, layerGroups = {};
 let pendingLayer = null;   // the drawn layer waiting for metadata
 let formState   = { type: null, mode: null, severity: null };
-let bwjCount    = 0;
 
 function initMap() {
   map = L.map('map', { center: JOPLIN, zoom: 13, zoomControl: false });
@@ -246,21 +239,15 @@ async function loadCityBikeLanes() {
   return group.getLayers().length;
 }
 
-// ---- Load BWJ community reports from Supabase ----
+// ---- Load BWJ community reports ----
 async function loadBwjReports() {
   setReportingState('checking');
   await trackLayer('bwj', 'BWJ reports', async () => {
-    if (!db) throw new Error('Supabase client unavailable');
-    const { data, error } = await db.from('reports').select('*')
-      .order('created_at', { ascending: false })
-      .abortSignal(AbortSignal.timeout(LOAD_TIMEOUT_MS));
-    if (error) throw error;
-
+    const reports = await Reports.fetchApproved(AbortSignal.timeout(LOAD_TIMEOUT_MS));
     const group = L.featureGroup();
-    data.forEach(row => tryRenderBwjReport(row, group));
-    bwjCount = group.getLayers().length;
+    reports.forEach(row => tryRenderBwjReport(row, group));
     showLayer('bwj', group);
-    return bwjCount;
+    return group.getLayers().length;
   });
   setReportingState(layerState.bwj === 'ready' ? 'ready' : 'unavailable');
 }
@@ -414,7 +401,6 @@ function initMetaPanel() {
     formState.severity = btn.dataset.value;
   });
 
-  initPhotoUpload();
 }
 
 function openMetaPanel() {
@@ -424,6 +410,7 @@ function openMetaPanel() {
   document.getElementById('meta-form-fields').style.display = '';
   document.getElementById('meta-success').style.display = 'none';
   document.getElementById('meta-nav').style.display = 'flex';
+  Reports.startSpamCheck(document.getElementById('spam-check'));
 }
 
 function closeMetaPanel() {
@@ -432,6 +419,7 @@ function closeMetaPanel() {
   document.getElementById('overlay').classList.remove('active');
   document.getElementById('add-btn').classList.remove('hidden');
   document.body.classList.remove('mobile-flow');
+  Reports.stopSpamCheck();
 }
 
 function discardDrawing() {
@@ -453,19 +441,16 @@ async function saveReport() {
 
   const submitBtn = document.getElementById('meta-submit');
   submitBtn.disabled = true;
-  submitBtn.textContent = 'Saving…';
+  submitBtn.textContent = 'Sending…';
 
   const geojson = pendingLayer.toGeoJSON().geometry;
   const issues  = [...document.querySelectorAll('#issue-checks input:checked')].map(i => i.value);
-  const photoUrl = await uploadPhotoIfPresent();
 
   const payload = {
-    photo_url:       photoUrl,
     geojson,
-    geom_type:       geojson.type,
     submission_type: formState.type,
     mode:            formState.mode,
-    issues:          issues.length ? issues : null,
+    issues,
     description:     document.getElementById('description').value || null,
     frequency:       document.getElementById('frequency').value || null,
     severity:        formState.severity || null,
@@ -475,8 +460,7 @@ async function saveReport() {
   };
 
   try {
-    const { data, error } = await db.from('reports').insert(payload).select().single();
-    if (error) throw error;
+    await Reports.submit(payload);
 
     // Style the drawn layer permanently and add to BWJ group
     if (pendingLayer.setStyle) {
@@ -488,27 +472,24 @@ async function saveReport() {
     const typeLabel = { problem:'Problem Report', route:'Route Suggestion', good:'Good Example' }[formState.type] || 'BWJ Report';
     pendingLayer.bindPopup(makePopup(typeLabel, 'type-bwj',
       payload.description,
-      [formState.type, formState.mode].filter(Boolean)
+      [formState.type, formState.mode, 'Awaiting review']
     ), { maxWidth: 280 });
 
     layerGroups.bwj.addLayer(pendingLayer);
     pendingLayer = null;
 
-    bwjCount++;
-    updateBwjStat();
-
     // Show success state
     document.getElementById('meta-form-fields').style.display = 'none';
     document.getElementById('meta-success').style.display = '';
     document.getElementById('meta-nav').style.display = 'none';
-    showToast('Report saved to the map!', 'success');
+    showToast('Report sent for review', 'success');
 
   } catch (err) {
     console.error('Save failed:', err);
-    showToast('Save failed — please try again', 'error');
+    showToast(err.userMessage ?? 'Could not send the report. Try again.', 'error');
   } finally {
     submitBtn.disabled = false;
-    submitBtn.textContent = 'Save to Map';
+    submitBtn.textContent = 'Send Report';
   }
 }
 
@@ -527,19 +508,10 @@ function resetFormFields() {
   });
   document.getElementById('frequency').value = '';
   document.getElementById('followup-check').checked = false;
-  document.getElementById('photo-input').value = '';
-  document.getElementById('photo-preview').style.display = 'none';
-  document.getElementById('photo-placeholder').style.display = '';
   updateConditionalFields();
 }
 
 // ---- Mobile "Report from My Location" flow ----
-// SUPABASE SETUP (one-time, manual in dashboard):
-//   1. Storage → New bucket: name `report-photos`, set Public.
-//   2. SQL editor: ALTER TABLE reports ADD COLUMN photo_url text;
-// Until those exist, photo uploads will fail silently and the report still saves.
-const PHOTO_BUCKET = 'report-photos';
-
 function isMobileDevice() {
   return window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 640;
 }
@@ -589,67 +561,6 @@ function startMobileReportAt(lat, lng) {
   document.getElementById('drawn-shape-label').textContent = 'Your location';
 
   openMetaPanel();
-}
-
-async function uploadPhotoIfPresent() {
-  const input = document.getElementById('photo-input');
-  const file = input?.files?.[0];
-  if (!file) return null;
-
-  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-
-  try {
-    const { error } = await db.storage.from(PHOTO_BUCKET).upload(path, file, {
-      cacheControl: '3600',
-      upsert: false,
-      contentType: file.type || 'image/jpeg',
-    });
-    if (error) throw error;
-    const { data } = db.storage.from(PHOTO_BUCKET).getPublicUrl(path);
-    return data?.publicUrl || null;
-  } catch (err) {
-    console.warn('Photo upload failed (bucket may not exist yet):', err);
-    showToast('Photo upload failed — report saved without photo', 'error');
-    return null;
-  }
-}
-
-// ---- Photo upload ----
-function initPhotoUpload() {
-  const area        = document.getElementById('photo-upload-area');
-  const input       = document.getElementById('photo-input');
-  const placeholder = document.getElementById('photo-placeholder');
-  const preview     = document.getElementById('photo-preview');
-  const previewImg  = document.getElementById('photo-preview-img');
-
-  placeholder?.addEventListener('click', () => input?.click());
-
-  area?.addEventListener('dragover', e => { e.preventDefault(); area.classList.add('drag-over'); });
-  area?.addEventListener('dragleave', () => area.classList.remove('drag-over'));
-  area?.addEventListener('drop', e => {
-    e.preventDefault(); area.classList.remove('drag-over');
-    const file = e.dataTransfer?.files[0];
-    if (file?.type.startsWith('image/')) showPreview(file);
-  });
-
-  input?.addEventListener('change', e => {
-    if (e.target.files?.[0]) showPreview(e.target.files[0]);
-  });
-
-  document.getElementById('remove-photo')?.addEventListener('click', () => {
-    preview.style.display = 'none'; placeholder.style.display = ''; input.value = '';
-  });
-
-  function showPreview(file) {
-    const reader = new FileReader();
-    reader.onload = e => {
-      previewImg.src = e.target.result;
-      placeholder.style.display = 'none';
-      preview.style.display = '';
-    };
-    reader.readAsDataURL(file);
-  }
 }
 
 // ---- Schools layer ----
@@ -877,11 +788,6 @@ function updateSourceStatus() {
   el.querySelector('.stat-label').textContent = failed === 0 ? 'Live · JATSO / Crafton Tull'
     : failed === 1 ? 'JATSO feed partly unavailable'
     : 'JATSO feed unavailable';
-}
-
-function updateBwjStat() {
-  const el = document.querySelector('#stat-bwj .stat-value');
-  if (el && layerState.bwj === 'ready') el.textContent = bwjCount;
 }
 
 function setReportingState(state) {
