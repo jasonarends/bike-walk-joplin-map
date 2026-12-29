@@ -9,7 +9,8 @@
 #method-main ul { padding-left: 20px; }
 #method-main li + li { margin-top: 10px; }
 .method-lead { margin: 12px 0 24px; font-size: 18px; color: var(--ink-mid); }
-.header-meta .page-link + .page-link { margin-left: -8px; }
+.method-nav { display: flex; gap: 8px; }
+.method-noscript { padding: 0 20px 32px; text-align: center; }
 
 .method-facts {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;
@@ -27,4 +28,12 @@
 .method-sources th, .method-sources td {
   padding: 10px 12px 10px 0; text-align: left; vertical-align: top;
   border-bottom: 1px solid var(--border);
+}
+
+@media (max-width: 560px) {
+  .method-sources thead { display: none; }
+  .method-sources tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .method-sources td { display: block; padding: 0; border: 0; }
+  .method-sources td:first-child { font-weight: 700; }
+  .method-sources td[data-label]::before { content: attr(data-label) ': '; color: var(--ink-light); }
 }

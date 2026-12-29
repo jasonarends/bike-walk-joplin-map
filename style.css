@@ -602,6 +602,10 @@ body.mobile-flow .desktop-only-field { display: none !important; }
 .how-item h3 { font-size: 13px; font-weight: 600; color: var(--text-on-dark); }
 .how-item p  { font-size: 12px; color: var(--text-muted); line-height: 1.65; }
 
+@media (pointer: coarse), (max-width: 640px) {
+  .layer-link { padding: 15px 0; }
+}
+
 /* ---- Mobile ---- */
 @media (max-width: 640px) {
   :root { --panel-w: 100%; --header-h: 50px; --stats-h: 34px; }

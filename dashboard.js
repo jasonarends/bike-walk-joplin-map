@@ -584,8 +584,8 @@ function buildSeverityModeChart(crashes) {
 
 function buildFactorChart(crashes) {
   const FACTORS = [
-    { key: 'DR_DRINK',  label: 'Impaired (alcohol)' },
-    { key: 'DR_DRUG',   label: 'Impaired (drugs)' },
+    { key: 'DR_DRINK',  label: 'Driver impaired (alcohol)' },
+    { key: 'DR_DRUG',   label: 'Driver impaired (drugs)' },
     { key: 'SPEED',     label: 'Speeding' },
     { key: 'CELL_PHONE',label: 'Cell phone' },
     { key: 'TEXTING',   label: 'Texting' },

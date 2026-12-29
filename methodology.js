@@ -15,12 +15,15 @@ async function showFacts() {
   const inJasper = city.filter(CrashStats.isJasper).length;
   const unknown = city.filter(f => f.properties.DR_DRINK?.trim() === 'U').length;
 
+  const lastDamage = city.filter(f => !CrashStats.isInjuryOrFatal(f)).map(f => f.properties.ACC_DATE).sort().at(-1);
+
   const facts = {
     'fact-crashes': city.length.toLocaleString(),
     'fact-dates': `${formatDay(`${dates[0]}T12:00:00Z`)} to ${formatDay(`${dates.at(-1)}T12:00:00Z`)}`,
     'fact-counties': `${inJasper} Jasper, ${city.length - inJasper} Newton`,
     'fact-unplaced': shareOf(CrashStats.unplacedCount(city), city.length),
     'fact-fetched': formatDay(metadata.fetched),
+    'fact-last-damage': formatDay(`${lastDamage}T12:00:00Z`),
     'fact-unknown': shareOf(unknown, city.length),
   };
   Object.entries(facts).forEach(([id, text]) => { document.getElementById(id).textContent = text; });
@@ -28,6 +31,6 @@ async function showFacts() {
 
 showFacts().catch(error => {
   console.error('Could not load the crash data:', error);
-  document.querySelectorAll('.method-facts dd').forEach(el => { el.textContent = 'Unavailable'; });
+  document.querySelectorAll('[id^="fact-"]').forEach(el => { el.textContent = 'unavailable right now'; });
   document.getElementById('facts-error').textContent = 'The current numbers couldn’t load. Reload the page to try again.';
 });

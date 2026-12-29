@@ -130,7 +130,7 @@ async function checkMethodology(browser, siteUrl, options) {
   const { page, problems, report, expect } = await openPage(browser, 'About the data', options);
   try {
     await page.goto(new URL('methodology.html', siteUrl).href);
-    await expect('the current numbers are missing', () => [...document.querySelectorAll('.method-facts dd')]
+    await expect('the current numbers are missing', () => [...document.querySelectorAll('[id^="fact-"]')]
       .every(el => /\d/.test(el.textContent) && !/Invalid|NaN|undefined/.test(el.textContent)));
   } catch (error) {
     report(`the check stopped: ${error.message.split('\n')[0]}`);
