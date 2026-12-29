@@ -67,14 +67,19 @@ const Reports = (() => {
 
   function askForClick(current) {
     current.showMessage(SPAM_CHECK_NEEDS_CLICK);
+    current.container.focus({ preventScroll: true });
     current.container.scrollIntoView({ block: 'center' });
+  }
+
+  function throwIfClosed(current) {
+    if (check !== current) throw Object.assign(new Error('The form was closed'), { cancelled: true });
   }
 
   async function waitForToken(current) {
     let deadline = Date.now() + SPAM_CHECK_TIMEOUT_MS;
     let asked = false;
     while (!scriptFailed && Date.now() < deadline) {
-      if (check !== current) throw Object.assign(new Error('The form was closed'), { cancelled: true });
+      throwIfClosed(current);
       const token = current.widgetId !== null && turnstile.getResponse(current.widgetId);
       if (token) return token;
       if (current.needsClick) {
@@ -85,7 +90,10 @@ const Reports = (() => {
       await new Promise(resolve => setTimeout(resolve, SPAM_CHECK_POLL_MS));
     }
     const isBroken = scriptFailed || current.failed || current.widgetId === null;
-    throw failure(isBroken ? SPAM_CHECK_FAILED : SPAM_CHECK_UNFINISHED);
+    const message = isBroken ? SPAM_CHECK_FAILED : SPAM_CHECK_UNFINISHED;
+    throwIfClosed(current);
+    current.showMessage(message);
+    throw failure(message);
   }
 
   /**
