@@ -37,11 +37,12 @@ test('a new report waits for approval, then appears without private fields', asy
   const created = await call('POST', '/reports', { ...REPORT, status: 'approved' });
   assert.equal(created.status, 201);
   assert.deepEqual(await created.json(), { status: 'pending' });
-  assert.deepEqual((await (await call('GET')).json()).reports, []);
+  assert.deepEqual(await (await call('GET')).json(), { reports: [], pending: 1 });
 
   sqlite.exec(moderationSql('approve', '1'));
   const response = await call('GET');
   const body = await response.text();
+  assert.equal(JSON.parse(body).pending, 0);
   const [report] = JSON.parse(body).reports;
   assert.deepEqual(Object.keys(report).sort(), ['created_at', 'description', 'geojson', 'id', 'mode', 'severity', 'submission_type']);
   assert.deepEqual(report.geojson, REPORT.geojson);
@@ -54,7 +55,7 @@ test('rejected reports stay hidden', async t => {
   const { sqlite, call } = setUp(t);
   await call('POST', '/reports', REPORT);
   sqlite.exec(moderationSql('reject', '1'));
-  assert.deepEqual((await (await call('GET')).json()).reports, []);
+  assert.deepEqual(await (await call('GET')).json(), { reports: [], pending: 0 });
 });
 
 test('nothing is stored unless the spam check passes for this site', async t => {
