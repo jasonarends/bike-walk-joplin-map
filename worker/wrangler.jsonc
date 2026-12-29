@@ -12,6 +12,6 @@
     "TURNSTILE_ACTION": "report"
   },
   "d1_databases": [
-    { "binding": "DB", "database_name": "bwj-reports", "database_id": "PENDING" }
+    { "binding": "DB", "database_name": "bwj-reports", "database_id": "2f3dba02-80e9-49f9-b2d5-087f8cf72065" }
   ]
 }

@@ -1,7 +1,7 @@
 /** Talks to the community reports service and its Turnstile spam check. */
 const Reports = (() => {
-  const API_URL = 'https://bwj-reports.PENDING.workers.dev/reports';
-  const TURNSTILE_SITE_KEY = 'PENDING';
+  const API_URL = 'https://bwj-reports.bwj-reports.workers.dev/reports';
+  const TURNSTILE_SITE_KEY = '0x4AAAAAAHG2gaSAFOCx3iZS';
   const SUBMIT_TIMEOUT_MS = 20000;
   const SPAM_CHECK_TIMEOUT_MS = 15000;
   const SPAM_CHECK_POLL_MS = 200;
