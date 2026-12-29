@@ -18,7 +18,6 @@ def run_update(tmp_path, crash_exit):
     bodies = {
         "git": "exit 0",
         "python3": f'[[ "$1" == *fetch_crashes.py ]] && exit {crash_exit}; exit 0',
-        "curl": "printf 200",
     }
     for name, body in bodies.items():
         stub = stubs / name
@@ -40,5 +39,4 @@ def test_later_steps_run_and_crash_fetch_status_is_returned(tmp_path, crash_exit
     assert result.returncode == crash_exit
     assert "python3 scripts/fetch_bike_facilities.py" in calls
     assert "python3 scripts/fetch_schools.py" in calls
-    assert "curl " in calls
     assert ("ERROR: crash fetch failed" in result.stdout) == bool(crash_exit)

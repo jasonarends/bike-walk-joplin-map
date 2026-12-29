@@ -9,3 +9,8 @@ joplin_crash/
 # Python
 __pycache__/
 .pytest_cache/
+
+# Node and Wrangler
+node_modules/
+.wrangler/
+.dev.vars

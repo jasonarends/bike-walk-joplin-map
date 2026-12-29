@@ -2,6 +2,7 @@
 
 Usage: python3 scripts/check_cdn_pins.py [file ...]
 With no arguments, checks every HTML, JavaScript, and CSS file tracked by git.
+Skips Turnstile, which Cloudflare updates in place and doesn't support pinning.
 In JavaScript and CSS, finds external imports and URLs on well-known CDNs only.
 """
 
@@ -13,6 +14,9 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 HOSTS_WITH_CSS_THAT_VARIES_BY_BROWSER = {"fonts.googleapis.com"}
+SCRIPTS_THAT_MUST_LOAD_UNPINNED = {
+    "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit",
+}
 LOADING_RELS = {"stylesheet", "preload", "modulepreload"}
 EXACT_VERSION = re.compile(
     r"^/(?:npm/)?(?:@[^/@]+/)?[^/@]+@\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?/"
@@ -95,6 +99,8 @@ def check_html(text, path="<input>"):
                 f"{where}\n  An external base URL makes local files load from another site."
                 " Remove the <base> tag."
             )
+            continue
+        if tag == "script" and url in SCRIPTS_THAT_MUST_LOAD_UNPINNED:
             continue
         is_stylesheet = "stylesheet" in attrs.get("rel", "").lower().split()
         if (

@@ -3,9 +3,6 @@
 // =====================================================
 
 // ---- Config ----
-const SUPABASE_URL = 'https://fyqgkqmabbzgufdzrzzy.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_bG7sx_kuaCwefhByYTB80Q_rsNE5gbX';
-
 const DATA_SOURCES = {
   jatsoPoints: 'https://services6.arcgis.com/6TZ2wV0tqNiq5bdQ/arcgis/rest/services/BikePedInput_Jatso/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson',
   jatsoLines:  'https://services6.arcgis.com/6TZ2wV0tqNiq5bdQ/arcgis/rest/services/BikePedInput_Line/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson',
@@ -17,9 +14,6 @@ const DATA_SOURCES = {
   // NCES EDGE 2023-24 school geocodes — authoritative federal data, updated annually
   schools:   'https://nces.ed.gov/opengis/rest/services/K12_School_Locations/EDGE_GEOCODE_PUBLICSCH_2324/MapServer/0/query?where=CITY+%3D+%27JOPLIN%27+AND+STATE+%3D+%27MO%27&outFields=*&f=geojson',
 };
-
-// ---- Supabase client ----
-const db = window.supabase?.createClient(SUPABASE_URL, SUPABASE_KEY) ?? null;
 
 const LOAD_TIMEOUT_MS = 15000;
 const LOCAL_DATA = {
@@ -42,7 +36,6 @@ const JOPLIN = [37.0842, -94.5133];
 let map, layerGroups = {};
 let pendingLayer = null;   // the drawn layer waiting for metadata
 let formState   = { type: null, mode: null, severity: null };
-let bwjCount    = 0;
 
 function initMap() {
   map = L.map('map', { center: JOPLIN, zoom: 13, zoomControl: false });
@@ -246,21 +239,15 @@ async function loadCityBikeLanes() {
   return group.getLayers().length;
 }
 
-// ---- Load BWJ community reports from Supabase ----
+// ---- Load BWJ community reports ----
 async function loadBwjReports() {
   setReportingState('checking');
   await trackLayer('bwj', 'BWJ reports', async () => {
-    if (!db) throw new Error('Supabase client unavailable');
-    const { data, error } = await db.from('reports').select('*')
-      .order('created_at', { ascending: false })
-      .abortSignal(AbortSignal.timeout(LOAD_TIMEOUT_MS));
-    if (error) throw error;
-
+    const reports = await Reports.fetchApproved(AbortSignal.timeout(LOAD_TIMEOUT_MS));
     const group = L.featureGroup();
-    data.forEach(row => tryRenderBwjReport(row, group));
-    bwjCount = group.getLayers().length;
+    reports.forEach(row => tryRenderBwjReport(row, group));
     showLayer('bwj', group);
-    return bwjCount;
+    return group.getLayers().length;
   });
   setReportingState(layerState.bwj === 'ready' ? 'ready' : 'unavailable');
 }
@@ -339,7 +326,8 @@ function initDrawToolbar() {
   cancelBtn.addEventListener('click', cancelDraw);
 
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') cancelDraw();
+    const isFormOpen = document.getElementById('meta-panel').classList.contains('open');
+    if (e.key === 'Escape' && !isFormOpen) cancelDraw();
   });
 }
 
@@ -413,8 +401,6 @@ function initMetaPanel() {
     btn.classList.add('selected');
     formState.severity = btn.dataset.value;
   });
-
-  initPhotoUpload();
 }
 
 function openMetaPanel() {
@@ -424,6 +410,28 @@ function openMetaPanel() {
   document.getElementById('meta-form-fields').style.display = '';
   document.getElementById('meta-success').style.display = 'none';
   document.getElementById('meta-nav').style.display = 'flex';
+  showFormError('');
+  Reports.startSpamCheck(document.getElementById('spam-check'), showSpamCheckMessage);
+  document.querySelector('#submission-type .choice-btn').focus({ preventScroll: true });
+}
+
+function showFormError(message) {
+  document.getElementById('form-error').textContent = message;
+}
+
+let spamCheckMessage = '';
+
+function showSpamCheckMessage(message) {
+  const isShowing = document.getElementById('form-error').textContent === spamCheckMessage;
+  if (message || isShowing) showFormError(message);
+  spamCheckMessage = message;
+}
+
+function askForChoice(groupId, message) {
+  showFormError(message);
+  const firstChoice = document.querySelector(`#${groupId} button`);
+  firstChoice.focus({ preventScroll: true });
+  firstChoice.closest('.field-group').scrollIntoView({ block: 'center' });
 }
 
 function closeMetaPanel() {
@@ -432,6 +440,8 @@ function closeMetaPanel() {
   document.getElementById('overlay').classList.remove('active');
   document.getElementById('add-btn').classList.remove('hidden');
   document.body.classList.remove('mobile-flow');
+  Reports.stopSpamCheck();
+  document.getElementById('add-btn').focus({ preventScroll: true });
 }
 
 function discardDrawing() {
@@ -446,26 +456,12 @@ function updateConditionalFields() {
   document.getElementById('problem-meta-row').style.display   = isProblem ? '' : 'none';
 }
 
-async function saveReport() {
-  if (!formState.type) { showToast('Please select a submission type', 'error'); return; }
-  if (!formState.mode) { showToast('Please select who is affected', 'error'); return; }
-  if (!pendingLayer)   { showToast('No feature drawn — please draw on the map', 'error'); return; }
-
-  const submitBtn = document.getElementById('meta-submit');
-  submitBtn.disabled = true;
-  submitBtn.textContent = 'Saving…';
-
-  const geojson = pendingLayer.toGeoJSON().geometry;
-  const issues  = [...document.querySelectorAll('#issue-checks input:checked')].map(i => i.value);
-  const photoUrl = await uploadPhotoIfPresent();
-
-  const payload = {
-    photo_url:       photoUrl,
-    geojson,
-    geom_type:       geojson.type,
+function readReport(layer) {
+  return {
+    geojson:         layer.toGeoJSON().geometry,
     submission_type: formState.type,
     mode:            formState.mode,
-    issues:          issues.length ? issues : null,
+    issues:          [...document.querySelectorAll('#issue-checks input:checked')].map(i => i.value),
     description:     document.getElementById('description').value || null,
     frequency:       document.getElementById('frequency').value || null,
     severity:        formState.severity || null,
@@ -473,42 +469,58 @@ async function saveReport() {
     email:           document.getElementById('email-input').value || null,
     followup:        document.getElementById('followup-check').checked,
   };
+}
+
+function showAwaitingReview(layer, report) {
+  if (layer.setStyle) layer.setStyle({ ...bwjStyle(report.submission_type), dashArray: '2 6' });
+  else layer.setIcon(ICONS[report.submission_type]).setOpacity(0.6);
+
+  const typeLabel = { problem:'Problem Report', route:'Route Suggestion', good:'Good Example' }[report.submission_type];
+  layer.bindPopup(makePopup(typeLabel, 'type-bwj',
+    report.description,
+    [report.submission_type, report.mode, 'Awaiting review (only you see this)']
+  ), { maxWidth: 280 });
+  layerGroups.bwj.addLayer(layer);
+}
+
+function showThanks() {
+  document.getElementById('meta-form-fields').style.display = 'none';
+  document.getElementById('meta-success').style.display = '';
+  document.getElementById('meta-nav').style.display = 'none';
+  document.getElementById('meta-success-title').focus();
+}
+
+async function saveReport() {
+  showFormError('');
+  if (!formState.type) { askForChoice('submission-type', 'Choose what you’re reporting.'); return; }
+  if (!formState.mode) { askForChoice('mode-select', 'Choose who is affected.'); return; }
+
+  const layer = pendingLayer;
+  const report = readReport(layer);
+  const isStillOpen = () => pendingLayer === layer;
+  const submitBtn = document.getElementById('meta-submit');
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Sending…';
 
   try {
-    const { data, error } = await db.from('reports').insert(payload).select().single();
-    if (error) throw error;
-
-    // Style the drawn layer permanently and add to BWJ group
-    if (pendingLayer.setStyle) {
-      pendingLayer.setStyle({ ...bwjStyle(formState.type), dashArray: null });
-    } else if (pendingLayer.setIcon) {
-      pendingLayer.setIcon(ICONS[formState.type] || ICONS.bwj);
-    }
-
-    const typeLabel = { problem:'Problem Report', route:'Route Suggestion', good:'Good Example' }[formState.type] || 'BWJ Report';
-    pendingLayer.bindPopup(makePopup(typeLabel, 'type-bwj',
-      payload.description,
-      [formState.type, formState.mode].filter(Boolean)
-    ), { maxWidth: 280 });
-
-    layerGroups.bwj.addLayer(pendingLayer);
-    pendingLayer = null;
-
-    bwjCount++;
-    updateBwjStat();
-
-    // Show success state
-    document.getElementById('meta-form-fields').style.display = 'none';
-    document.getElementById('meta-success').style.display = '';
-    document.getElementById('meta-nav').style.display = 'none';
-    showToast('Report saved to the map!', 'success');
-
+    await Reports.submit(report);
   } catch (err) {
-    console.error('Save failed:', err);
-    showToast('Save failed — please try again', 'error');
+    if (err.cancelled) return;
+    console.error('Sending the report failed:', err);
+    if (isStillOpen()) showFormError(err.userMessage ?? 'Your report wasn’t sent. Check your connection and try again.');
+    else showToast('The report you closed wasn’t sent', 'error');
+    return;
   } finally {
     submitBtn.disabled = false;
-    submitBtn.textContent = 'Save to Map';
+    submitBtn.textContent = 'Send Report';
+  }
+
+  showAwaitingReview(layer, report);
+  if (isStillOpen()) {
+    pendingLayer = null;
+    showThanks();
+  } else {
+    showToast('The report you closed was already sent for review', 'success');
   }
 }
 
@@ -527,19 +539,10 @@ function resetFormFields() {
   });
   document.getElementById('frequency').value = '';
   document.getElementById('followup-check').checked = false;
-  document.getElementById('photo-input').value = '';
-  document.getElementById('photo-preview').style.display = 'none';
-  document.getElementById('photo-placeholder').style.display = '';
   updateConditionalFields();
 }
 
 // ---- Mobile "Report from My Location" flow ----
-// SUPABASE SETUP (one-time, manual in dashboard):
-//   1. Storage → New bucket: name `report-photos`, set Public.
-//   2. SQL editor: ALTER TABLE reports ADD COLUMN photo_url text;
-// Until those exist, photo uploads will fail silently and the report still saves.
-const PHOTO_BUCKET = 'report-photos';
-
 function isMobileDevice() {
   return window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 640;
 }
@@ -589,67 +592,6 @@ function startMobileReportAt(lat, lng) {
   document.getElementById('drawn-shape-label').textContent = 'Your location';
 
   openMetaPanel();
-}
-
-async function uploadPhotoIfPresent() {
-  const input = document.getElementById('photo-input');
-  const file = input?.files?.[0];
-  if (!file) return null;
-
-  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
-  const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-
-  try {
-    const { error } = await db.storage.from(PHOTO_BUCKET).upload(path, file, {
-      cacheControl: '3600',
-      upsert: false,
-      contentType: file.type || 'image/jpeg',
-    });
-    if (error) throw error;
-    const { data } = db.storage.from(PHOTO_BUCKET).getPublicUrl(path);
-    return data?.publicUrl || null;
-  } catch (err) {
-    console.warn('Photo upload failed (bucket may not exist yet):', err);
-    showToast('Photo upload failed — report saved without photo', 'error');
-    return null;
-  }
-}
-
-// ---- Photo upload ----
-function initPhotoUpload() {
-  const area        = document.getElementById('photo-upload-area');
-  const input       = document.getElementById('photo-input');
-  const placeholder = document.getElementById('photo-placeholder');
-  const preview     = document.getElementById('photo-preview');
-  const previewImg  = document.getElementById('photo-preview-img');
-
-  placeholder?.addEventListener('click', () => input?.click());
-
-  area?.addEventListener('dragover', e => { e.preventDefault(); area.classList.add('drag-over'); });
-  area?.addEventListener('dragleave', () => area.classList.remove('drag-over'));
-  area?.addEventListener('drop', e => {
-    e.preventDefault(); area.classList.remove('drag-over');
-    const file = e.dataTransfer?.files[0];
-    if (file?.type.startsWith('image/')) showPreview(file);
-  });
-
-  input?.addEventListener('change', e => {
-    if (e.target.files?.[0]) showPreview(e.target.files[0]);
-  });
-
-  document.getElementById('remove-photo')?.addEventListener('click', () => {
-    preview.style.display = 'none'; placeholder.style.display = ''; input.value = '';
-  });
-
-  function showPreview(file) {
-    const reader = new FileReader();
-    reader.onload = e => {
-      previewImg.src = e.target.result;
-      placeholder.style.display = 'none';
-      preview.style.display = '';
-    };
-    reader.readAsDataURL(file);
-  }
 }
 
 // ---- Schools layer ----
@@ -879,14 +821,9 @@ function updateSourceStatus() {
     : 'JATSO feed unavailable';
 }
 
-function updateBwjStat() {
-  const el = document.querySelector('#stat-bwj .stat-value');
-  if (el && layerState.bwj === 'ready') el.textContent = bwjCount;
-}
-
 function setReportingState(state) {
   const messages = {
-    checking: 'Checking if reports can be saved…',
+    checking: 'Checking if reports can be sent…',
     unavailable: 'Reporting is unavailable right now',
   };
   ['add-btn', 'gps-report-btn'].forEach(id => {
@@ -946,7 +883,7 @@ function showToast(message, type = 'info') {
     toast.style.transition = 'opacity 0.3s, transform 0.3s';
     toast.style.opacity = '0'; toast.style.transform = 'translateY(6px)';
     setTimeout(() => toast.remove(), 320);
-  }, 3000);
+  }, type === 'error' ? 8000 : 3000);
 }
 
 // ---- Boot ----

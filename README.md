@@ -17,7 +17,7 @@ The dashboard reads `data/crashes.geojson` directly — re-run `scripts/fetch_cr
 
 ```bash
 pip install pytest requests && python3 -m pytest
-node --test tests/
+node --test tests/*.test.js
 ```
 
 ### Automated refresh (cron)
@@ -32,13 +32,13 @@ git config user.email "your-bot@example.com"
 pip3 install --user requests
 ```
 
-Add to `crontab -e` (twice weekly, well under Supabase's 7-day pause threshold):
+Add to `crontab -e` (twice weekly):
 
 ```cron
 15 4 * * 1,4  cd ~/repos/bike-walk-joplin-map && scripts/update_crashes.sh >> ~/bwj-update.log 2>&1
 ```
 
-`scripts/update_crashes.sh` runs `git pull → fetch → commit-if-changed → push`, then pings the Supabase REST API to keep the project from auto-pausing.
+`scripts/update_crashes.sh` runs `git pull → fetch → commit-if-changed → push`.
 
 By default the fetch is a **rolling 10-year window**. For a fixed start date, pass `--since`:
 
@@ -49,31 +49,21 @@ By default the fetch is a **rolling 10-year window**. For a fixed start date, pa
 ## Features
 
 - Live JATSO data (point reports, route suggestions, existing bike facilities) via ArcGIS REST API
-- Community reporting with click-to-place pin, multi-step form, photo upload
+- Community reports: people place a pin, line, or area, and each report is reviewed before it appears
 - Schools layer with 1-mile walkable zone circles (OpenStreetMap / Overpass API)
 - Toggleable layers with live stat counters
 - Fully responsive — mobile slide-up panel, desktop slide-in panel
 
 ## Setup
 
-### 1. Wire up Google Form submissions
-
-Edit `app.js` → `GOOGLE_FORM`:
-
-1. Open your Google Form in edit mode
-2. Click ⋮ → **Get pre-filled link**, fill dummy values, copy the URL
-3. Extract `entry.XXXXXXX` field IDs from the URL parameters
-4. Set `action` to your form's POST URL (visible in the form page source as `action=""`)
-5. Map each `entry.XXXXXXX` to the corresponding field key
-
-### 2. Confirm ArcGIS bike infrastructure URL
+### 1. Confirm ArcGIS bike infrastructure URL
 
 The `bikeInfra` URL in `DATA_SOURCES` may need its org ID updated. To find it:
 - Open the [JATSO reporter app](https://craftontull.maps.arcgis.com/apps/instant/reporter/index.html?appid=f3c3efd9a9a245c7a1979e85354b0586)
 - Open browser devtools → Network tab
 - Filter by "FeatureServer" — copy the correct URL for JATSO_Bike_Paths layer 4
 
-### 3. Deploy to GitHub Pages
+### 2. Deploy to GitHub Pages
 
 ```bash
 git init
@@ -86,7 +76,7 @@ Then in the GitHub repo: **Settings → Pages → Deploy from branch → main / 
 
 The site will be live at `https://[your-username].github.io/bike-walk-joplin-map/`
 
-### 4. Embed in Squarespace
+### 3. Embed in Squarespace
 
 In Squarespace, add a **Code Block** or **Embed Block**:
 
@@ -101,16 +91,26 @@ In Squarespace, add a **Code Block** or **Embed Block**:
 </iframe>
 ```
 
-## Photo uploads
+## Community reports
 
-Photos are previewed locally but not uploaded (static site limitation). For production:
-- **Cloudinary** — free unsigned upload widget, returns a CDN URL you append to the form submission
-- See: https://cloudinary.com/documentation/upload_widget
+Reports live in a Cloudflare D1 database behind the Worker in `worker/`. The map reads and sends reports through `reports.js`.
 
-## Data sharing / API access
+- `GET /reports` returns approved reports only, never a name or email.
+- `POST /reports` checks the report and its Turnstile token, then stores it as pending.
 
-See the data sharing section in the project docs. BWJ submission data lives in the linked Google Sheets response spreadsheet and can be shared as:
-- Public CSV export URL (read-only, refreshes automatically)
-- Google Sheets JSON API (structured, queryable)
+You need Node.js 22.19 or later. Run these commands in `worker/`:
+
+| Task | Command |
+|---|---|
+| Install | `npm ci` |
+| Run the tests | `npm test` |
+| List pending reports, including contact details | `npm run moderate -- list` |
+| Approve or reject a report | `npm run moderate -- approve ID` or `npm run moderate -- reject ID` |
+| Apply database changes | `npm run migrate` |
+| Deploy | `npm run deploy` |
+
+The Worker needs one secret, `TURNSTILE_SECRET`. To set it, run `npx wrangler secret put TURNSTILE_SECRET`.
+
+## Data sharing
 
 JATSO data remains accessible directly via the ArcGIS REST endpoints documented in `app.js`.

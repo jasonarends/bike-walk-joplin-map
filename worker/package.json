@@ -1,0 +1,16 @@
+{
+  "name": "bwj-reports",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.19.0" },
+  "scripts": {
+    "dev": "wrangler d1 migrations apply bwj-reports --local && wrangler dev",
+    "test": "node --test test/*.test.js",
+    "migrate": "wrangler d1 migrations apply bwj-reports --remote",
+    "deploy": "wrangler deploy",
+    "moderate": "node moderate.js"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}
