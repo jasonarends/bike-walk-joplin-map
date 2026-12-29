@@ -38,31 +38,31 @@
     <div class="stats-inner">
       <div class="stat-item" id="stat-jatso">
         <span class="stat-dot" style="background:#8b6fb3"></span>
-        <span class="stat-value">–</span>
+        <span class="stat-value">Loading…</span>
         <span class="stat-label">JATSO reports</span>
       </div>
       <div class="stat-divider"></div>
       <div class="stat-item" id="stat-routes">
         <span class="stat-dot" style="background:#7c5cbf"></span>
-        <span class="stat-value">–</span>
+        <span class="stat-value">Loading…</span>
         <span class="stat-label">route suggestions</span>
       </div>
       <div class="stat-divider"></div>
       <div class="stat-item" id="stat-infra">
         <span class="stat-dot" style="background:#1cc760"></span>
-        <span class="stat-value">–</span>
+        <span class="stat-value">Loading…</span>
         <span class="stat-label">bike facilities</span>
       </div>
       <div class="stat-divider"></div>
       <div class="stat-item" id="stat-bwj">
         <span class="stat-dot" style="background:#f5a623"></span>
-        <span class="stat-value">0</span>
+        <span class="stat-value">Loading…</span>
         <span class="stat-label">community reports</span>
       </div>
       <div class="stat-divider"></div>
-      <div class="stat-item">
+      <div class="stat-item" id="stat-live">
         <span class="stat-live-indicator"></span>
-        <span class="stat-label">Live · JATSO / Crafton Tull</span>
+        <span class="stat-label">Connecting to JATSO…</span>
       </div>
     </div>
   </div>
@@ -115,21 +115,21 @@
           <span class="layer-swatch" style="background:#8b6fb3"></span>
           <div><span class="layer-name">Problem Reports</span><span class="layer-desc">Community input points</span></div>
         </div>
-        <label class="toggle-switch"><input type="checkbox" id="toggle-points" checked><span class="toggle-slider"></span></label>
+        <label class="toggle-switch"><input type="checkbox" autocomplete="off" id="toggle-points" checked><span class="toggle-slider"></span></label>
       </div>
       <div class="layer-item">
         <div class="layer-info">
           <span class="layer-swatch" style="background:#7c5cbf;border-radius:2px"></span>
           <div><span class="layer-name">Route Suggestions</span><span class="layer-desc">Community input lines</span></div>
         </div>
-        <label class="toggle-switch"><input type="checkbox" id="toggle-lines" checked><span class="toggle-slider"></span></label>
+        <label class="toggle-switch"><input type="checkbox" autocomplete="off" id="toggle-lines" checked><span class="toggle-slider"></span></label>
       </div>
       <div class="layer-item">
         <div class="layer-info">
           <span class="layer-swatch" style="background:#0d9488;border-radius:2px"></span>
           <div><span class="layer-name">Bike Lanes &amp; Trails</span><span class="layer-desc">City of Joplin GIS · 2024</span></div>
         </div>
-        <label class="toggle-switch"><input type="checkbox" id="toggle-infra" checked><span class="toggle-slider"></span></label>
+        <label class="toggle-switch"><input type="checkbox" autocomplete="off" id="toggle-infra" checked><span class="toggle-slider"></span></label>
       </div>
     </div>
 
@@ -140,7 +140,7 @@
           <span class="layer-swatch" style="background:#f5a623"></span>
           <div><span class="layer-name">BWJ Reports</span><span class="layer-desc">Pins, routes &amp; areas</span></div>
         </div>
-        <label class="toggle-switch"><input type="checkbox" id="toggle-bwj" checked><span class="toggle-slider"></span></label>
+        <label class="toggle-switch"><input type="checkbox" autocomplete="off" id="toggle-bwj" checked><span class="toggle-slider"></span></label>
       </div>
     </div>
 
@@ -151,14 +151,14 @@
           <span class="layer-swatch" style="background:#3b82f6"></span>
           <div><span class="layer-name">Schools</span><span class="layer-desc">+ 1-mile walk zone</span></div>
         </div>
-        <label class="toggle-switch"><input type="checkbox" id="toggle-schools"><span class="toggle-slider"></span></label>
+        <label class="toggle-switch"><input type="checkbox" autocomplete="off" id="toggle-schools"><span class="toggle-slider"></span></label>
       </div>
       <div class="layer-item" id="crashes-layer-item" style="display:none">
         <div class="layer-info">
           <span class="layer-swatch" style="background:#e8453c"></span>
           <div><span class="layer-name">Crash Hotspots</span><span class="layer-desc" id="crashes-layer-desc">Pedestrian and bicycle crashes, Jasper County and Joplin</span></div>
         </div>
-        <label class="toggle-switch"><input type="checkbox" id="toggle-crashes"><span class="toggle-slider"></span></label>
+        <label class="toggle-switch"><input type="checkbox" autocomplete="off" id="toggle-crashes"><span class="toggle-slider"></span></label>
       </div>
     </div>
   </div>
@@ -169,7 +169,7 @@
   </button>
 
   <!-- Mobile-only "Report from My Location" FAB (shown via CSS on touch devices) -->
-  <button id="gps-report-btn" class="report-fab gps-fab" aria-label="Report from my current location">
+  <button id="gps-report-btn" class="report-fab gps-fab" aria-label="Report from my current location" hidden>
     <svg viewBox="0 0 20 20" fill="none">
       <circle cx="10" cy="10" r="3" fill="currentColor"/>
       <circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.5"/>
@@ -178,8 +178,10 @@
     <span>Report Here</span>
   </button>
 
+  <div id="report-note" class="report-note" role="status"></div>
+
   <!-- Add to Map FAB -->
-  <button id="add-btn" class="report-fab">
+  <button id="add-btn" class="report-fab" hidden>
     <svg viewBox="0 0 20 20" fill="none">
       <circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.5"/>
       <path d="M10 6v8M6 10h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
