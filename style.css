@@ -502,7 +502,9 @@ body.mobile-flow .desktop-only-field { display: none !important; }
 .severity-btn.med.selected,  .severity-btn.med:hover  { border-color: var(--amber); background: rgba(245,166,35,0.1); color: var(--amber); }
 .severity-btn.high.selected, .severity-btn.high:hover { border-color: var(--red);   background: rgba(232,69,60,0.1);  color: var(--red); }
 
-.field-help { font-size: 12px; line-height: 1.4; color: var(--text-muted); margin-top: 8px; }
+.field-help { font-size: 12px; line-height: 1.4; color: rgba(232, 236, 243, 0.78); margin: 6px 0 8px; }
+.form-error { flex-basis: 100%; font-size: 13px; line-height: 1.4; color: #ffb4a8; }
+.form-error:empty { display: none; }
 .checkbox-label {
   display: flex; align-items: flex-start; gap: 8px;
   margin-top: 8px; font-size: 12px; color: var(--text-muted);
@@ -518,12 +520,13 @@ body.mobile-flow .desktop-only-field { display: none !important; }
 .success-icon { width: 68px; height: 68px; color: var(--blue-light); animation: success-pop 0.5s var(--ease) both; }
 @keyframes success-pop { from { transform:scale(0); opacity:0; } to { transform:scale(1); opacity:1; } }
 .success-state h2 { font-family: 'Work Sans', system-ui, sans-serif; font-size: 24px; color: #fff; }
-.success-state p { font-size: 13px; color: var(--text-muted); line-height: 1.65; max-width: 280px; }
+.success-state h2:focus { outline: none; }
+.success-state p { font-size: 13px; color: rgba(232, 236, 243, 0.78); line-height: 1.65; max-width: 280px; }
 
 /* Form nav */
 .form-nav {
   padding: 13px 18px; border-top: 1px solid var(--panel-border);
-  display: flex; gap: 9px; flex-shrink: 0;
+  display: flex; flex-wrap: wrap; gap: 9px; flex-shrink: 0;
 }
 .btn-primary {
   flex: 1; background: var(--blue); color: var(--navy);

@@ -20,7 +20,7 @@ async function listApproved(env) {
      FROM reports WHERE status = 'approved' ORDER BY id DESC LIMIT ?`,
   ).bind(MAX_REPORTS).all();
   const reports = results.map(row => ({ ...row, geojson: JSON.parse(row.geojson) }));
-  return json({ reports }, 200, { 'Cache-Control': 'public, max-age=60' });
+  return json({ reports }, 200, { 'Cache-Control': 'public, max-age=60, stale-if-error=0' });
 }
 
 async function isHuman(token, request, env) {
@@ -37,14 +37,31 @@ async function isHuman(token, request, env) {
     signal: AbortSignal.timeout(10000),
   });
   if (!response.ok) throw new Error(`Turnstile returned HTTP ${response.status}`);
-  return (await response.json()).success === true;
+  const result = await response.json();
+  const passed = result.success === true
+    && result.hostname === env.TURNSTILE_HOSTNAME
+    && (result.action ?? '') === env.TURNSTILE_ACTION;
+  if (!passed) console.warn('Spam check failed', result['error-codes'], result.hostname, result.action);
+  return passed;
+}
+
+async function readLimited(request) {
+  if (Number(request.headers.get('Content-Length')) > MAX_BODY_BYTES) throw new InvalidReport('That report is too large.');
+  const decoder = new TextDecoder();
+  let size = 0;
+  let body = '';
+  for await (const chunk of request.body ?? []) {
+    size += chunk.byteLength;
+    if (size > MAX_BODY_BYTES) throw new InvalidReport('That report is too large.');
+    body += decoder.decode(chunk, { stream: true });
+  }
+  return body + decoder.decode();
 }
 
 async function readJson(request) {
-  const body = await request.arrayBuffer();
-  if (body.byteLength > MAX_BODY_BYTES) throw new InvalidReport('That report is too large.');
+  const body = await readLimited(request);
   try {
-    return JSON.parse(new TextDecoder().decode(body));
+    return JSON.parse(body);
   } catch {
     throw new InvalidReport('The report is not valid.');
   }
@@ -65,7 +82,8 @@ async function createReport(request, env) {
 
 async function route(request, env) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
-  if (new URL(request.url).pathname !== '/reports') return json({ error: 'Not found' }, 404);
+  const { pathname, search } = new URL(request.url);
+  if (pathname !== '/reports' || search) return json({ error: 'Not found' }, 404);
   if (request.method === 'GET') return listApproved(env);
   if (request.method === 'POST') return createReport(request, env);
   return json({ error: 'Method not allowed' }, 405, { Allow: 'GET, POST, OPTIONS' });

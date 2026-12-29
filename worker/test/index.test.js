@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { moderationSql } from '../moderate.js';
+import { formatRows, moderationSql } from '../moderate.js';
 import worker from '../src/index.js';
 
 const SCHEMA = readFileSync(new URL('../migrations/0001_create_reports.sql', import.meta.url), 'utf8');
@@ -12,7 +12,7 @@ const REPORT = {
   submission_type: 'problem', mode: 'both', description: 'Fast cars', turnstile_token: 'token', ...PRIVATE,
 };
 
-function setUp(t, { human = true, secret = 'secret' } = {}) {
+function setUp(t, { check = {}, secret = 'secret' } = {}) {
   const sqlite = new DatabaseSync(':memory:');
   sqlite.exec(SCHEMA);
   const prepare = sql => ({
@@ -21,12 +21,14 @@ function setUp(t, { human = true, secret = 'secret' } = {}) {
       run: async () => sqlite.prepare(sql).run(...values),
     }),
   });
-  const verify = t.mock.method(globalThis, 'fetch', async () => Response.json({ success: human }));
-  const env = { DB: { prepare }, TURNSTILE_SECRET: secret };
+  const verify = t.mock.method(globalThis, 'fetch', async () => Response.json({
+    success: true, hostname: 'map.test', action: 'report', ...check,
+  }));
+  const env = { DB: { prepare }, TURNSTILE_SECRET: secret, TURNSTILE_HOSTNAME: 'map.test', TURNSTILE_ACTION: 'report' };
   const call = (method, path = '/reports', body) => worker.fetch(
     new Request(`https://reports.test${path}`, { method, body: typeof body === 'string' ? body : JSON.stringify(body) }), env,
   );
-  return { sqlite, verify, call };
+  return { sqlite, verify, call, env };
 }
 
 test('a new report waits for approval, then appears without private fields', async t => {
@@ -54,14 +56,38 @@ test('rejected reports stay hidden', async t => {
   assert.deepEqual((await (await call('GET')).json()).reports, []);
 });
 
-test('nothing is stored when the spam check fails, is missing, or is not set up', async t => {
-  const failed = setUp(t, { human: false });
-  assert.equal((await failed.call('POST', '/reports', REPORT)).status, 403);
-  assert.equal((await failed.call('POST', '/reports', { ...REPORT, turnstile_token: undefined })).status, 403);
+test('nothing is stored unless the spam check passes for this site', async t => {
   t.mock.method(console, 'error', () => {});
-  const unset = setUp(t, { secret: '' });
-  assert.equal((await unset.call('POST', '/reports', REPORT)).status, 500);
-  for (const { sqlite } of [failed, unset]) assert.equal(sqlite.prepare('SELECT count(*) n FROM reports').get().n, 0);
+  const warn = t.mock.method(console, 'warn', () => {});
+  const checks = [
+    { success: false, 'error-codes': ['invalid-input-secret'] }, { success: 'true' },
+    { hostname: 'other.test' }, { action: 'login' }, { action: undefined },
+  ];
+  for (const check of checks) {
+    const { sqlite, call } = setUp(t, { check });
+    assert.equal((await call('POST', '/reports', REPORT)).status, 403);
+    assert.equal(sqlite.prepare('SELECT count(*) n FROM reports').get().n, 0);
+  }
+  assert.deepEqual(warn.mock.calls[0].arguments[1], ['invalid-input-secret']);
+  const { sqlite, call } = setUp(t, { secret: '' });
+  assert.equal((await call('POST', '/reports', { ...REPORT, turnstile_token: undefined })).status, 403);
+  assert.equal((await call('POST', '/reports', REPORT)).status, 500);
+  assert.equal(sqlite.prepare('SELECT count(*) n FROM reports').get().n, 0);
+});
+
+test('stops reading an oversized body early', async t => {
+  const { env } = setUp(t);
+  let sent = 0;
+  const body = new ReadableStream({ pull(c) { sent += 16384; c.enqueue(new Uint8Array(16384)); if (sent > 50e6) c.close(); } });
+  const response = await worker.fetch(new Request('https://reports.test/reports', { method: 'POST', body, duplex: 'half' }), env);
+  assert.equal(response.status, 400);
+  assert.ok(sent < 200_000, `read ${sent} bytes`);
+});
+
+test('a query string is refused without reading the database', async t => {
+  const { call, env } = setUp(t);
+  env.DB = { prepare: () => assert.fail('read the database') };
+  assert.equal((await call('GET', '/reports?x=1')).status, 404);
 });
 
 test('invalid reports get a reason and never reach the spam check', async t => {
@@ -95,4 +121,10 @@ test('moderation accepts only known commands and whole-number ids', () => {
   for (const args of [[], ['drop'], ['approve'], ['approve', '1 OR 1=1'], ['reject', '0'], ['toString', '1']]) {
     assert.equal(moderationSql(...args), null);
   }
+});
+
+test('moderation output cannot control the terminal', () => {
+  const output = formatRows([{ id: 1, description: 'safe\u001b]0;title\u0007\u009b2J\u202e\nsecond', email: null }]);
+  assert.equal(output, 'id: 1\ndescription: safe]0;title2J\n    second');
+  assert.equal(formatRows([]), 'No matching reports.');
 });

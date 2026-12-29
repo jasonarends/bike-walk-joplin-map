@@ -326,7 +326,9 @@ function initDrawToolbar() {
   cancelBtn.addEventListener('click', cancelDraw);
 
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') cancelDraw();
+    if (e.key !== 'Escape') return;
+    if (document.getElementById('meta-panel').classList.contains('open')) discardDrawing();
+    else cancelDraw();
   });
 }
 
@@ -400,7 +402,6 @@ function initMetaPanel() {
     btn.classList.add('selected');
     formState.severity = btn.dataset.value;
   });
-
 }
 
 function openMetaPanel() {
@@ -410,7 +411,13 @@ function openMetaPanel() {
   document.getElementById('meta-form-fields').style.display = '';
   document.getElementById('meta-success').style.display = 'none';
   document.getElementById('meta-nav').style.display = 'flex';
-  Reports.startSpamCheck(document.getElementById('spam-check'));
+  showFormError('');
+  Reports.startSpamCheck(document.getElementById('spam-check'), showFormError);
+  document.querySelector('#submission-type .choice-btn').focus({ preventScroll: true });
+}
+
+function showFormError(message) {
+  document.getElementById('form-error').textContent = message;
 }
 
 function closeMetaPanel() {
@@ -420,6 +427,7 @@ function closeMetaPanel() {
   document.getElementById('add-btn').classList.remove('hidden');
   document.body.classList.remove('mobile-flow');
   Reports.stopSpamCheck();
+  document.getElementById('add-btn').focus({ preventScroll: true });
 }
 
 function discardDrawing() {
@@ -434,23 +442,12 @@ function updateConditionalFields() {
   document.getElementById('problem-meta-row').style.display   = isProblem ? '' : 'none';
 }
 
-async function saveReport() {
-  if (!formState.type) { showToast('Please select a submission type', 'error'); return; }
-  if (!formState.mode) { showToast('Please select who is affected', 'error'); return; }
-  if (!pendingLayer)   { showToast('No feature drawn — please draw on the map', 'error'); return; }
-
-  const submitBtn = document.getElementById('meta-submit');
-  submitBtn.disabled = true;
-  submitBtn.textContent = 'Sending…';
-
-  const geojson = pendingLayer.toGeoJSON().geometry;
-  const issues  = [...document.querySelectorAll('#issue-checks input:checked')].map(i => i.value);
-
-  const payload = {
-    geojson,
+function readReport(layer) {
+  return {
+    geojson:         layer.toGeoJSON().geometry,
     submission_type: formState.type,
     mode:            formState.mode,
-    issues,
+    issues:          [...document.querySelectorAll('#issue-checks input:checked')].map(i => i.value),
     description:     document.getElementById('description').value || null,
     frequency:       document.getElementById('frequency').value || null,
     severity:        formState.severity || null,
@@ -458,38 +455,58 @@ async function saveReport() {
     email:           document.getElementById('email-input').value || null,
     followup:        document.getElementById('followup-check').checked,
   };
+}
+
+function showAwaitingReview(layer, report) {
+  if (layer.setStyle) layer.setStyle({ ...bwjStyle(report.submission_type), dashArray: '2 6' });
+  else layer.setIcon(ICONS[report.submission_type]).setOpacity(0.6);
+
+  const typeLabel = { problem:'Problem Report', route:'Route Suggestion', good:'Good Example' }[report.submission_type];
+  layer.bindPopup(makePopup(typeLabel, 'type-bwj',
+    report.description,
+    [report.submission_type, report.mode, 'Awaiting review (only you see this)']
+  ), { maxWidth: 280 });
+  layerGroups.bwj.addLayer(layer);
+}
+
+function showThanks() {
+  document.getElementById('meta-form-fields').style.display = 'none';
+  document.getElementById('meta-success').style.display = '';
+  document.getElementById('meta-nav').style.display = 'none';
+  document.getElementById('meta-success-title').focus();
+}
+
+async function saveReport() {
+  if (!formState.type) { showFormError('Choose what you’re reporting.'); return; }
+  if (!formState.mode) { showFormError('Choose who is affected.'); return; }
+
+  const layer = pendingLayer;
+  const report = readReport(layer);
+  const isStillOpen = () => pendingLayer === layer;
+  const submitBtn = document.getElementById('meta-submit');
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Sending…';
+  showFormError('');
 
   try {
-    await Reports.submit(payload);
-
-    // Style the drawn layer permanently and add to BWJ group
-    if (pendingLayer.setStyle) {
-      pendingLayer.setStyle({ ...bwjStyle(formState.type), dashArray: null });
-    } else if (pendingLayer.setIcon) {
-      pendingLayer.setIcon(ICONS[formState.type] || ICONS.bwj);
-    }
-
-    const typeLabel = { problem:'Problem Report', route:'Route Suggestion', good:'Good Example' }[formState.type] || 'BWJ Report';
-    pendingLayer.bindPopup(makePopup(typeLabel, 'type-bwj',
-      payload.description,
-      [formState.type, formState.mode, 'Awaiting review']
-    ), { maxWidth: 280 });
-
-    layerGroups.bwj.addLayer(pendingLayer);
-    pendingLayer = null;
-
-    // Show success state
-    document.getElementById('meta-form-fields').style.display = 'none';
-    document.getElementById('meta-success').style.display = '';
-    document.getElementById('meta-nav').style.display = 'none';
-    showToast('Report sent for review', 'success');
-
+    await Reports.submit(report);
   } catch (err) {
-    console.error('Save failed:', err);
-    showToast(err.userMessage ?? 'Could not send the report. Try again.', 'error');
+    if (err.cancelled) return;
+    console.error('Sending the report failed:', err);
+    if (isStillOpen()) showFormError(err.userMessage ?? 'Your report wasn’t sent. Check your connection and try again.');
+    else showToast('The report you closed wasn’t sent', 'error');
+    return;
   } finally {
     submitBtn.disabled = false;
     submitBtn.textContent = 'Send Report';
+  }
+
+  showAwaitingReview(layer, report);
+  if (isStillOpen()) {
+    pendingLayer = null;
+    showThanks();
+  } else {
+    showToast('The report you closed was already sent for review', 'success');
   }
 }
 
@@ -792,7 +809,7 @@ function updateSourceStatus() {
 
 function setReportingState(state) {
   const messages = {
-    checking: 'Checking if reports can be saved…',
+    checking: 'Checking if reports can be sent…',
     unavailable: 'Reporting is unavailable right now',
   };
   ['add-btn', 'gps-report-btn'].forEach(id => {
@@ -852,7 +869,7 @@ function showToast(message, type = 'info') {
     toast.style.transition = 'opacity 0.3s, transform 0.3s';
     toast.style.opacity = '0'; toast.style.transform = 'translateY(6px)';
     setTimeout(() => toast.remove(), 320);
-  }, 3000);
+  }, type === 'error' ? 8000 : 3000);
 }
 
 // ---- Boot ----

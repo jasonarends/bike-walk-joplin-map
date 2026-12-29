@@ -258,7 +258,8 @@
           <!-- Description -->
           <div class="field-group">
             <label class="field-label" for="description">Description</label>
-            <textarea id="description" class="field-textarea" rows="3" placeholder="Describe what you've observed or what you'd like to see…"></textarea>
+            <textarea id="description" class="field-textarea" rows="3" aria-describedby="description-help" placeholder="Describe what you've observed or what you'd like to see…"></textarea>
+            <p class="field-help" id="description-help">Shown on the map. Leave out names and phone numbers.</p>
           </div>
 
           <!-- Severity + Frequency row -->
@@ -286,19 +287,22 @@
           <!-- Contact -->
           <div class="field-group desktop-only-field">
             <label class="field-label" for="name-input">Name <span class="field-optional">(optional)</span></label>
-            <input type="text" id="name-input" class="field-input" placeholder="First name is fine">
+            <input type="text" id="name-input" aria-describedby="contact-help" class="field-input" placeholder="First name is fine">
           </div>
           <div class="field-group desktop-only-field">
             <label class="field-label" for="email-input">Email <span class="field-optional">(optional)</span></label>
-            <input type="email" id="email-input" class="field-input" placeholder="you@example.com">
+            <input type="email" id="email-input" class="field-input" placeholder="you@example.com" aria-describedby="contact-help">
+            <p class="field-help" id="contact-help">Only Bike Walk Joplin sees your name and email. They're never shown on the map.</p>
             <label class="checkbox-label">
               <input type="checkbox" id="followup-check">
               <span>Bike Walk Joplin may follow up with me</span>
             </label>
-            <p class="field-help">Your name and email are never shown on the map.</p>
           </div>
 
-          <div id="spam-check" class="field-group"></div>
+          <div class="field-group">
+            <span class="field-label">Quick check that you're a person</span>
+            <div id="spam-check"></div>
+          </div>
 
         </div>
 
@@ -311,15 +315,16 @@
                 <path d="M18 32l10 10 18-18" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
             </div>
-            <h2>Thanks for your report!</h2>
-            <p>Bike Walk Joplin will review it before it appears on the map. We use every report to advocate for safer streets.</p>
-            <button class="btn-primary" id="add-another">Add another</button>
+            <h2 id="meta-success-title" tabindex="-1">Thanks for your report!</h2>
+            <p>Bike Walk Joplin reviews each report before everyone can see it. Until then, only you see your pin, and it goes away when you reload the page.</p>
+            <button class="btn-primary" id="add-another">Add another report</button>
           </div>
         </div>
 
       </div><!-- /form-steps -->
 
       <div class="form-nav" id="meta-nav">
+        <p id="form-error" class="form-error" role="alert"></p>
         <button class="btn-secondary" id="meta-cancel">Discard</button>
         <button class="btn-primary" id="meta-submit">Send Report</button>
       </div>
@@ -331,7 +336,7 @@
   <div id="overlay" class="overlay"></div>
 
   <!-- Toasts -->
-  <div id="toast-container"></div>
+  <div id="toast-container" role="status" aria-live="polite"></div>
 
   <!-- How It Works Modal -->
   <div id="how-modal" class="modal">
@@ -371,8 +376,8 @@
   <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js" integrity="sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF" crossorigin="anonymous"></script>
   <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js" integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS" crossorigin="anonymous"></script>
   <script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.20.9/dist/leaflet-geoman.min.js" integrity="sha384-CtV/nxayDMRlDEsj59fOiHgZYntsdivGwdwPGXj7mwCL3at5XZEe9k9bmmvx8uCj" crossorigin="anonymous"></script>
-  <script id="turnstile-script" src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async></script>
   <script src="basemap.js"></script>
+  <script id="turnstile-script" src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async></script>
   <script src="reports.js"></script>
   <script src="app.js"></script>
 </body>

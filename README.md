@@ -17,7 +17,7 @@ The dashboard reads `data/crashes.geojson` directly — re-run `scripts/fetch_cr
 
 ```bash
 pip install pytest requests && python3 -m pytest
-node --test tests/
+node --test tests/*.test.js
 ```
 
 ### Automated refresh (cron)
@@ -104,7 +104,7 @@ You need Node.js 22.19 or later. Run these commands in `worker/`:
 |---|---|
 | Install | `npm ci` |
 | Run the tests | `npm test` |
-| List pending reports | `npm run moderate -- list` |
+| List pending reports, including contact details | `npm run moderate -- list` |
 | Approve or reject a report | `npm run moderate -- approve ID` or `npm run moderate -- reject ID` |
 | Apply database changes | `npm run migrate` |
 | Deploy | `npm run deploy` |

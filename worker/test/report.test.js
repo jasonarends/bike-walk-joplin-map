@@ -47,8 +47,13 @@ test('rejects unknown choices, long text, and bad emails', () => {
   rejects({ severity: 'extreme' }, /severity/);
   rejects({ issues: ['made-up'] }, /issues/);
   rejects({ issues: 'speeding' }, /issues/);
+  rejects({ issues: Array(10).fill('speeding') }, /issues/);
   rejects({ description: 'x'.repeat(2001) }, /2000/);
   rejects({ description: { a: 1 } }, /text/);
   rejects({ email: 'nope' }, /email/);
   for (const input of [null, [], 'text']) assert.throws(() => parseReport(input), InvalidReport);
+});
+
+test('removes control and text-direction characters but keeps line breaks', () => {
+  assert.equal(parseReport(valid({ description: 'a\u001b[2J\u0007\u009b\u202eb\nc' })).description, 'a[2Jb\nc');
 });

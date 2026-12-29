@@ -11,6 +11,13 @@ const ISSUES = [
   'poor-lighting', 'speeding', 'missing-signage', 'other',
 ];
 
+const UNSAFE_TO_DISPLAY = /(?![\n\t])[\p{Cc}\u202A-\u202E\u2066-\u2069]/gu;
+
+/** Returns value without control characters and text-direction overrides that can disguise what it says. */
+export function stripUnsafeCharacters(value) {
+  return value.replace(UNSAFE_TO_DISPLAY, '');
+}
+
 /** Signals a report the sender can correct; the message is safe to show them. */
 export class InvalidReport extends Error {}
 
@@ -25,7 +32,7 @@ function text(input, field, maxLength) {
   const value = input[field] ?? null;
   if (value === null) return null;
   if (typeof value !== 'string') throw new InvalidReport(`The ${field} must be text.`);
-  const trimmed = value.trim();
+  const trimmed = stripUnsafeCharacters(value).trim();
   if (trimmed.length > maxLength) throw new InvalidReport(`Keep the ${field} under ${maxLength} characters.`);
   return trimmed || null;
 }
@@ -65,7 +72,7 @@ function email(input) {
 
 function issues(input) {
   const value = input.issues ?? [];
-  if (!Array.isArray(value) || !value.every(issue => ISSUES.includes(issue))) {
+  if (!Array.isArray(value) || value.length > ISSUES.length || !value.every(issue => ISSUES.includes(issue))) {
     throw new InvalidReport('Choose issues from the list.');
   }
   return [...new Set(value)];
