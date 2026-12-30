@@ -125,6 +125,9 @@ html, body {
   color: #4a5568; font-size: 13px;
   transition: opacity 0.5s, visibility 0.5s;
 }
+#map-loading.is-unavailable { padding: 24px; text-align: center; font-size: 16px; line-height: 1.5; }
+#map-loading.is-unavailable p { max-width: 420px; }
+#map-loading.is-unavailable .btn-primary { flex: none; color: #fff; }
 #map-loading.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
 .loading-spinner {
   width: 30px; height: 30px;

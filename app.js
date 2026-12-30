@@ -19,6 +19,7 @@ const LOAD_TIMEOUT_MS = 15000;
 const LOCAL_DATA = {
   bikeFacilities: 'data/bike_facilities.geojson',
   schools: 'data/joplin_schools.geojson',
+  crashes: 'data/crashes.geojson',
 };
 
 const LAYER_UI = {
@@ -27,31 +28,55 @@ const LAYER_UI = {
   infra:   { stat: 'stat-infra',  toggle: 'toggle-infra' },
   bwj:     { stat: 'stat-bwj',    toggle: 'toggle-bwj' },
   schools: { toggle: 'toggle-schools', retryable: true },
+  crashes: { toggle: 'toggle-crashes', retryable: true },
 };
 
 const layerState = {};
 
 // ---- Map ----
 const JOPLIN = [37.0842, -94.5133];
-let map, layerGroups = {};
+let map, crashCanvas, ICONS = {}, layerGroups = {};
 let pendingLayer = null;   // the drawn layer waiting for metadata
 let formState   = { type: null, mode: null, severity: null };
 
 function initMap() {
+  ICONS = createIcons();
+  crashCanvas = L.canvas({ padding: 0.5 });
   map = L.map('map', { center: JOPLIN, zoom: 13, zoomControl: false });
 
   addBasemap(map);
 
   L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-  // Leaflet.pm — enable drawing globally, hide built-in toolbar (we use custom HTML)
-  map.pm.setGlobalOptions({ snappable: true, snapDistance: 12 });
-
-  // Drawing complete
-  map.on('pm:create', onDrawComplete);
+  if (canDraw()) {
+    map.pm.setGlobalOptions({ snappable: true, snapDistance: 12 });
+    map.on('pm:create', onDrawComplete);
+  }
 
   loadAllLayers();
   loadBwjReports();
+}
+
+/** Returns true if the drawing library loaded. */
+function canDraw() {
+  return Boolean(map?.pm);
+}
+
+/** Replaces the loading screen with a message, for when the map library didn't load. */
+function showMapUnavailable() {
+  const screen = document.getElementById('map-loading');
+  const message = document.createElement('p');
+  message.setAttribute('role', 'alert');
+  message.textContent = 'The map couldn’t load. Check your connection, turn off any ad blocker for this site, then reload the page.';
+  const reload = document.createElement('button');
+  reload.className = 'btn-primary';
+  reload.textContent = 'Reload the page';
+  reload.addEventListener('click', () => location.reload());
+  screen.replaceChildren(message, reload);
+  screen.classList.add('is-unavailable');
+  document.getElementById('layer-panel').style.display = 'none';
+  Object.keys(LAYER_UI).forEach(key => setLayerState(key, 'unavailable'));
+  updateSourceStatus();
 }
 
 // ---- Markers / styles ----
@@ -72,13 +97,13 @@ function dotIcon(fill) {
   return L.divIcon({ html: svg, className: '', iconSize: [18,18], iconAnchor: [9,9], popupAnchor: [0,-11] });
 }
 
-const ICONS = {
+const createIcons = () => ({
   jatso:   dotIcon('#8b6fb3'),
   problem: pinIcon('#e8453c', '!'),
   route:   pinIcon('#3b82f6', '→'),
   good:    pinIcon('#1cc760', '✓'),
   bwj:     pinIcon('#f5a623', '★'),
-};
+});
 
 function bwjStyle(submissionType) {
   const colors = { problem: '#e8453c', route: '#3b82f6', good: '#1cc760' };
@@ -249,7 +274,7 @@ async function loadBwjReports() {
     showLayer('bwj', group);
     return group.getLayers().length;
   });
-  setReportingState(layerState.bwj === 'ready' ? 'ready' : 'unavailable');
+  setReportingState(layerState.bwj === 'ready' && canDraw() ? 'ready' : 'unavailable');
 }
 
 /** Draws a saved report, or logs and skips it when it is malformed. */
@@ -656,19 +681,6 @@ function removeSchools() {
 }
 
 // ---- Crash hotspots layer ----
-async function initCrashLayer() {
-  try {
-    const res = await fetch('data/crashes.geojson', { method: 'HEAD' });
-    if (res.ok) {
-      document.getElementById('crashes-layer-item').style.display = '';
-    }
-  } catch { /* file not present */ }
-}
-
-// Render thousands of individual crash points on a single Canvas surface;
-// SVG markers would tank the framerate at this scale.
-const crashCanvas = L.canvas({ padding: 0.5 });
-
 // Severity → color. STARS values: "Fatal", "Personal Injury", "Property Damage"
 function crashStyle(props) {
   const sev = (props.SEVERITY || '').toLowerCase();
@@ -682,15 +694,21 @@ function cleanStreet(s) {
   return String(s).replace(/^(CST|CRD|ALY|PVT|PP|RP|WS|SOR|WOR|NOR)\s+/i, '').trim();
 }
 
-async function loadCrashes() {
+let crashesLoad = null;
+
+function loadCrashes() {
   if (layerGroups.crashes) { layerGroups.crashes.addTo(map); return; }
+  crashesLoad ??= fetchCrashes().finally(() => { crashesLoad = null; });
+}
+
+async function fetchCrashes() {
+  setLayerState('crashes', 'loading');
   showToast('Loading crash data…', 'info');
   try {
-    const res  = await fetch('data/crashes.geojson');
-    const data = await res.json();
+    const data = requireFeatures(await fetchGeoJSON(LOCAL_DATA.crashes));
     const group = L.featureGroup();
 
-    const features = data.features || [];
+    const { features } = data;
     const placed = features.filter(f => f.geometry?.coordinates);
     const unplaced = features.length - placed.length;
 
@@ -736,7 +754,8 @@ async function loadCrashes() {
         .addTo(group);
     });
 
-    layerGroups.crashes = group.addTo(map);
+    showLayer('crashes', group);
+    setLayerState('crashes', 'ready');
     const meta = data.metadata || {};
     const note = meta.where?.includes("Pedestrian") ? ' (ped/bike)' : '';
     const years = features.map(f => f.properties?.ACC_DATE?.slice(0, 4)).filter(Boolean).sort();
@@ -751,7 +770,7 @@ async function loadCrashes() {
   } catch (err) {
     console.error('Crash data failed:', err);
     showToast('Could not load crash data', 'error');
-    const t = document.getElementById('toggle-crashes'); if (t) t.checked = false;
+    setLayerState('crashes', 'unavailable');
   }
 }
 
@@ -888,11 +907,11 @@ function showToast(message, type = 'info') {
 
 // ---- Boot ----
 document.addEventListener('DOMContentLoaded', () => {
+  initModal();
+  if (!window.L) { showMapUnavailable(); return; }
   initMap();
   initLayerToggles();
   initDrawToolbar();
   initMetaPanel();
   initMobileReport();
-  initModal();
-  initCrashLayer();   // probe for data/crashes.geojson, shows toggle if present
 });

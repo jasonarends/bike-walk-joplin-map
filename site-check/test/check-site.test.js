@@ -86,13 +86,52 @@ test('notices missing crash data', () => assertProblems(
 
 test('notices a blocked map library', () => assertProblems(
   block('**/leaflet@*/dist/leaflet.js'),
-  /Map: script error/, /loading screen stays up/,
+  /loading screen stays up/,
 ));
 
 test('notices a library that no longer matches its pinned hash', () => assertProblems(
   answer('**/chart.js@*/**', { body: 'changed', contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' } }),
   /Dashboard: .*integrity/,
 ));
+
+async function openMap(prepare) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.setDefaultTimeout(15000);
+  await prepare(page);
+  await page.goto(siteUrl);
+  return page;
+}
+
+test('explains when the map library is blocked', async () => {
+  const page = await openMap(block('**/leaflet@*/dist/leaflet.js'));
+  await page.getByRole('alert').filter({ hasText: 'The map couldn’t load' }).waitFor();
+  const { height } = await page.getByRole('button', { name: 'Reload the page' }).boundingBox();
+  assert.ok(height >= 40 && height <= 60, `button is ${height} px tall`);
+  assert.equal(await page.getByText('Loading…').count(), 0);
+  await page.close();
+});
+
+test('still shows the map when only the drawing library is blocked', async () => {
+  const page = await openMap(block('**/leaflet-geoman.min.js'));
+  await page.waitForFunction(() => ['points', 'lines', 'infra', 'bwj'].every(key => layerState[key] === 'ready'));
+  await page.getByText('Reporting is unavailable right now').waitFor();
+  assert.equal(await page.locator('#add-btn').isVisible(), false);
+  assert.equal(await page.locator('#gps-report-btn').isVisible(), false);
+  await page.close();
+});
+
+test('marks a failed crash layer, and retries it', async () => {
+  const page = await openMap(block('**/data/crashes.geojson'));
+  const isMarked = () => page.waitForFunction(() => document.getElementById('crashes-layer-item').textContent.includes('Unavailable right now. Turn on to retry.'));
+  await page.waitForFunction(() => layerState.points);
+  await page.evaluate(() => document.getElementById('toggle-crashes').click());
+  await isMarked();
+  assert.equal(await page.locator('#toggle-crashes').isChecked(), false);
+  await page.unroute('**/data/crashes.geojson');
+  await page.evaluate(() => document.getElementById('toggle-crashes').click());
+  await page.waitForFunction(() => layerState.crashes === 'ready' && map.hasLayer(layerGroups.crashes));
+  await page.close();
+});
 
 test('notices old data', async () => {
   const all = await checkSite(browser, siteUrl, { now: Date.now() + 40 * DAY_MS });
