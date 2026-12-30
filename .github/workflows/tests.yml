@@ -9,6 +9,16 @@ permissions:
   contents: read
 
 jobs:
+  python:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the test tools
+        run: python3 -m venv /tmp/venv && /tmp/venv/bin/pip install --require-hashes --only-binary :all: -r tests/requirements.txt
+      - name: Test the city files, data and refresh
+        run: /tmp/venv/bin/python -m pytest
   javascript:
     runs-on: ubuntu-24.04
     steps:

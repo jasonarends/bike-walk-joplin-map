@@ -22,11 +22,16 @@ def parse_city(city: dict, file_id: str) -> dict:
         raise InvalidCity(f"cities/{file_id}.json has id {city['id']!r}. Make it match the file name.")
     if city["comparisonCounty"] not in city["counties"]:
         raise InvalidCity(f"cities/{file_id}.json: add comparisonCounty to counties")
+    if "crashes" not in city["sources"]:
+        raise InvalidCity(f"cities/{file_id}.json needs a crashes source")
+    if city["comparisonCounty"].upper() not in city["sources"]["crashes"].get("wholeCounties", []):
+        raise InvalidCity(
+            f"cities/{file_id}.json: add {city['comparisonCounty'].upper()} to the crash source's wholeCounties,"
+            " so the county total includes every crash there"
+        )
     lat, lon = city["center"]
     if not is_inside(city["bounds"], lat, lon):
         raise InvalidCity(f"cities/{file_id}.json: center is outside bounds")
-    if "crashes" not in city["sources"]:
-        raise InvalidCity(f"cities/{file_id}.json needs a crashes source")
     return city
 
 

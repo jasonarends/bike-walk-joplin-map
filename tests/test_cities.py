@@ -9,7 +9,7 @@ from adapters import ADAPTERS
 
 CITY = {
     "id": "town", "name": "Town", "state": "MO", "counties": ["Boone"], "comparisonCounty": "Boone",
-    "center": [1.0, 1.0], "bounds": {"south": 0, "west": 0, "north": 2, "east": 2}, "sources": {"crashes": {}},
+    "center": [1.0, 1.0], "bounds": {"south": 0, "west": 0, "north": 2, "east": 2}, "sources": {"crashes": {"wholeCounties": ["BOONE"]}},
 }
 
 
@@ -29,6 +29,8 @@ def test_every_city_file_is_complete_and_its_data_matches_the_common_format(city
     ({"comparisonCounty": "Cole"}, "add comparisonCounty"),
     ({"center": [5, 5]}, "outside bounds"),
     ({"sources": {"schools": {}}}, "needs a crashes source"),
+    ({"sources": {"crashes": {}}}, "add BOONE to the crash source's wholeCounties"),
+    ({"counties": ["Boone", "Cole"], "comparisonCounty": "Cole"}, "add COLE"),
 ])
 def test_incomplete_city_files_say_what_to_fix(change, message):
     with pytest.raises(city_config.InvalidCity, match=message):

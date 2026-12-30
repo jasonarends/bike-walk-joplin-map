@@ -116,7 +116,7 @@ A local copy shows the approved community reports, but it can't send new ones, b
 To run the Python and dashboard tests from the repository root:
 
 ```bash
-pip install pytest requests
+pip install -r tests/requirements.txt
 python3 -m pytest
 node --test tests/*.test.js
 ```

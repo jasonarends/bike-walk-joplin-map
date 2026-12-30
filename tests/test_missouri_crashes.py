@@ -81,6 +81,12 @@ def test_fetch_rejects_a_partial_download(monkeypatch):
         missouri_crashes.fetch(CITY, SOURCE, SINCE)
 
 
+@pytest.mark.parametrize("change", [{"COUNTY": None}, {"SEVERITY": "New value"}])
+def test_an_unreadable_record_is_named(change):
+    with pytest.raises(missouri_crashes.UnreadableCrash, match="crash 2170004284"):
+        missouri_crashes.read_page([raw_crash(**change)], "JOPLIN")
+
+
 @pytest.mark.parametrize("change, message", [
     ({"mode": "car"}, "mode can't be 'car'"),
     ({"severity": "fatal"}, "severity fatal with 0 killed"),

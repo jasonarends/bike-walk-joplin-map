@@ -40,6 +40,10 @@ NO_COORDINATE = 1
 OUTSIDE_CITIES = "NON-CITY OR UNINCORPORATED"
 
 
+class UnreadableCrash(Exception):
+    """Signals a state record that doesn't fit the common format."""
+
+
 class IncompleteDownload(Exception):
     """Signals that the source returned fewer crashes than it counted."""
 
@@ -143,13 +147,25 @@ def read_crash(feature: dict, city_name: str) -> dict:
     }
 
 
+def read_page(page: list[dict], city_name: str) -> list[dict]:
+    """Return each record in the common format, or raise UnreadableCrash naming the bad one."""
+    crashes = []
+    for feature in page:
+        try:
+            crashes.append(read_crash(feature, city_name))
+        except (AttributeError, KeyError, TypeError) as error:
+            number = feature["properties"].get("ACCIDENT")
+            raise UnreadableCrash(f"crash {number}: {type(error).__name__}: {error}") from error
+    return crashes
+
+
 def fetch(city: dict, source: dict, since: dt.date) -> tuple[list[dict], dict]:
     """Return every matching crash since a date, or raise IncompleteDownload."""
     where = build_where(source, since)
     total = query_count(where)
     features: list[dict] = []
     while len(features) < total and (page := query_page(where, len(features))):
-        features.extend(read_crash(feature, source["city"]) for feature in page)
+        features.extend(read_page(page, source["city"]))
     if len(features) != total:
         raise IncompleteDownload(f"expected {total} crashes, got {len(features)}")
     return features, {"source": ENDPOINT, "where": where}

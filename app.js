@@ -818,6 +818,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   initMap();
   initLayerToggles();
+  if (isLayerWanted('schools')) loadSchools();
+  if (isLayerWanted('crashes')) loadCrashes();
   if (canDraw()) {
     initDrawToolbar();
     initMetaPanel();

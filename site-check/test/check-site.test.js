@@ -131,6 +131,38 @@ for (const file of ['cities/joplin.json', 'data/joplin/crashes.geojson']) {
   });
 }
 
+async function holdFile(page, file) {
+  let release;
+  const released = new Promise(resolve => { release = resolve; });
+  await page.route(`**/${file}`, async route => { await released; await route.continue(); });
+  return release;
+}
+
+test('loads the layers that were turned on before the map was ready', async () => {
+  let release;
+  const page = await openMap(async target => { release = await holdFile(target, 'cities/joplin.json'); });
+  await page.evaluate(() => ['toggle-schools', 'toggle-crashes'].forEach(id => document.getElementById(id).click()));
+  release();
+  await page.waitForFunction(() => ['schools', 'crashes'].every(key => layerGroups[key] && map.hasLayer(layerGroups[key])));
+  await page.close();
+});
+
+test('draws the crash map when its tab is clicked before the data arrives', async () => {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(15000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const release = await holdFile(page, 'data/joplin/crashes.geojson');
+  await page.goto(new URL('dashboard.html', siteUrl).href);
+  await page.click('[data-tab="where"]');
+  release();
+  await page.waitForFunction(() => /^[1-9]/.test(document.getElementById('stat-total').textContent));
+  await page.click('[data-tab="where"]');
+  await page.waitForFunction(() => document.querySelectorAll('#map-where .leaflet-marker-icon').length > 0);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
 test('still shows the map when only the drawing library is blocked', async () => {
   const errors = [];
   const page = await openMap(async target => {
