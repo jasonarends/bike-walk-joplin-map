@@ -67,7 +67,7 @@ function showMapUnavailable() {
   const screen = document.getElementById('map-loading');
   const message = document.createElement('p');
   message.setAttribute('role', 'alert');
-  message.textContent = 'The map couldn’t load. Check your connection, turn off any ad blocker for this site, then reload the page.';
+  message.textContent = 'The map couldn’t load. Check your connection, turn off any ad blocker for this site, then reload the page. You can still see the crash numbers on the dashboard.';
   const reload = document.createElement('button');
   reload.className = 'btn-primary';
   reload.textContent = 'Reload the page';
@@ -843,7 +843,7 @@ function updateSourceStatus() {
 function setReportingState(state) {
   const messages = {
     checking: 'Checking if reports can be sent…',
-    unavailable: 'Reporting is unavailable right now',
+    unavailable: 'Reporting is unavailable. Reload to try again.',
   };
   ['add-btn', 'gps-report-btn'].forEach(id => {
     const btn = document.getElementById(id);
@@ -911,7 +911,9 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!window.L) { showMapUnavailable(); return; }
   initMap();
   initLayerToggles();
-  initDrawToolbar();
-  initMetaPanel();
-  initMobileReport();
+  if (canDraw()) {
+    initDrawToolbar();
+    initMetaPanel();
+    initMobileReport();
+  }
 });

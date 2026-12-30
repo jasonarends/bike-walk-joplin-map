@@ -112,11 +112,17 @@ test('explains when the map library is blocked', async () => {
 });
 
 test('still shows the map when only the drawing library is blocked', async () => {
-  const page = await openMap(block('**/leaflet-geoman.min.js'));
+  const errors = [];
+  const page = await openMap(async target => {
+    target.on('pageerror', error => errors.push(error.message));
+    await block('**/leaflet-geoman.min.js')(target);
+  });
   await page.waitForFunction(() => ['points', 'lines', 'infra', 'bwj'].every(key => layerState[key] === 'ready'));
-  await page.getByText('Reporting is unavailable right now').waitFor();
+  await page.getByText('Reporting is unavailable. Reload to try again.').waitFor();
   assert.equal(await page.locator('#add-btn').isVisible(), false);
   assert.equal(await page.locator('#gps-report-btn').isVisible(), false);
+  await page.keyboard.press('Escape');
+  assert.deepEqual(errors, []);
   await page.close();
 });
 

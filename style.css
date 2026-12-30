@@ -358,7 +358,8 @@ body.drawing-mode #map { cursor: crosshair !important; }
   position: fixed; left: 50%; transform: translateX(-50%); bottom: 24px; z-index: 900;
   background: var(--panel-bg); color: var(--text-on-dark);
   border: 1px solid var(--panel-border); border-radius: 99px;
-  padding: 10px 18px; font-size: 13px; font-weight: 600; white-space: nowrap;
+  padding: 10px 18px; font-size: 13px; font-weight: 600;
+  width: max-content; max-width: calc(100vw - 32px); text-align: center;
 }
 .report-note.is-unavailable { border-color: #fbbf24; }
 .report-note:empty { padding: 0; border: 0; }
