@@ -35,6 +35,8 @@ LIGHT = {
     "Dark-Unlighted": "dark_without_street_lights",
     "Dark-Unknown Lighting": "dark",
     "Other": "other",
+    "Unknown": "unknown",
+    None: "unknown",
 }
 NO_COORDINATE = 1
 OUTSIDE_CITIES = "NON-CITY OR UNINCORPORATED"
@@ -137,7 +139,7 @@ def read_crash(feature: dict, city_name: str) -> dict:
             "county": county.title(),
             "street": clean_street(raw.get("ON_STREET")),
             "crossStreet": clean_street(raw.get("AT_STREET")),
-            "light": LIGHT.get(clean(raw.get("LIGHT_COND")), "unknown"),
+            "light": LIGHT[clean(raw.get("LIGHT_COND"))],
             "driverAlcohol": read_answer(raw.get("DR_DRINK")),
             "driverDrugs": read_answer(raw.get("DR_DRUG")),
             "speeding": read_answer(raw.get("SPEED")),

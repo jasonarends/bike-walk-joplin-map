@@ -1,6 +1,8 @@
 import datetime as dt
 import json
 
+import pytest
+
 import formats
 import refresh
 from adapters import arcgis_lanes, nces_schools
@@ -17,6 +19,19 @@ def test_lanes_keep_their_kind_and_only_the_details_they_have():
     }
     assert read(Road="Frisco Trail", Type=None) == {"name": "Frisco Trail", "kind": "trail", "details": []}
     assert read()["name"] is None
+
+
+@pytest.mark.parametrize("change, message", [
+    ({"geometry": {"type": "LineString", "coordinates": [[0, 0], [float("nan"), 1]]}}, "must be a line"),
+    ({"geometry": {"type": "MultiLineString", "coordinates": []}}, "must be a line"),
+    ({"geometry": None}, "must be a line"),
+    ({"properties": {"name": "Main", "kind": "street", "details": [{}]}}, "details must be text"),
+])
+def test_check_rejects_lanes_the_pages_cannot_draw(change, message):
+    lane = {"geometry": LINE, "properties": {"name": "Main", "kind": "street", "details": []}}
+    formats.check_lanes([lane], {"name": "Joplin"})
+    with pytest.raises(formats.InvalidData, match=message):
+        formats.check_lanes([{**lane, **change}], {"name": "Joplin"})
 
 
 def test_a_failed_or_invalid_source_keeps_its_file_and_the_others_still_refresh(monkeypatch, tmp_path, capsys):

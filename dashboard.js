@@ -714,9 +714,9 @@ function computeFacilityGap(crashes, facilityGrid) {
   const { first, last } = CrashStats.yearRange(crashes);
   document.getElementById('no-facility-pct').textContent = `${gap.pct}%`;
   document.getElementById('no-facility-text').innerHTML =
-    `<strong>of bicycle crashes in ${city.name} were more than ${FACILITY_THRESHOLD_M} m from a mapped bike lane or trail</strong> ` +
-    `(${fmtNum(gap.noFacility)} of ${fmtNum(gap.measured)} bicycle crashes with GPS coordinates inside ${city.name}, ${first}–${last}, all severities). ` +
-    `Pedestrian crashes, crashes without coordinates and crashes outside ${city.name} are not counted. ` +
+    `<strong>of bicycle crashes in ${escHtml(city.name)} were more than ${FACILITY_THRESHOLD_M} m from a mapped bike lane or trail</strong> ` +
+    `(${fmtNum(gap.noFacility)} of ${fmtNum(gap.measured)} bicycle crashes with GPS coordinates inside ${escHtml(city.name)}, ${first}–${last}, all severities). ` +
+    `Pedestrian crashes, crashes without coordinates and crashes outside ${escHtml(city.name)} are not counted. ` +
     `Distance from a mapped lane does not show that the lane's absence caused a crash.`;
 }
 

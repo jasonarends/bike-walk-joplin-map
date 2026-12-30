@@ -31,6 +31,12 @@ def test_failed_write_keeps_existing_file(monkeypatch, tmp_path):
     assert list(tmp_path.iterdir()) == [output]
 
 
+def test_write_json_refuses_numbers_browsers_cannot_read(tmp_path):
+    with pytest.raises(ValueError):
+        data_file.write_json(tmp_path / "out.geojson", {"v": float("nan")})
+    assert not list(tmp_path.iterdir())
+
+
 class Answer:
     def __init__(self, body):
         self.body = body

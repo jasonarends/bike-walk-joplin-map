@@ -3,14 +3,27 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 CITIES_DIR = Path(__file__).resolve().parent.parent / "cities"
 REQUIRED = ("id", "name", "state", "counties", "comparisonCounty", "center", "bounds", "sources")
 
+LOCAL_SUFFIXES = "local|localhost|internal|lan|home|arpa|test"
+PUBLIC_URL = re.compile(rf"https://(?:[a-z0-9-]+\.)+(?!(?:{LOCAL_SUFFIXES})/)[a-z]{{2,}}/", re.IGNORECASE)
+
 
 class InvalidCity(Exception):
     """Signals a city file that can't be used."""
+
+
+def list_urls(value: object) -> list[str]:
+    """Return every web address anywhere in a city file."""
+    if isinstance(value, dict):
+        return [url for item in value.values() for url in list_urls(item)]
+    if isinstance(value, list):
+        return [url for item in value for url in list_urls(item)]
+    return [value] if isinstance(value, str) and "://" in value else []
 
 
 def parse_city(city: dict, file_id: str) -> dict:
@@ -32,6 +45,9 @@ def parse_city(city: dict, file_id: str) -> dict:
     lat, lon = city["center"]
     if not is_inside(city["bounds"], lat, lon):
         raise InvalidCity(f"cities/{file_id}.json: center is outside bounds")
+    for url in list_urls(city):
+        if not PUBLIC_URL.match(url):
+            raise InvalidCity(f"cities/{file_id}.json: {url} must be an https address at a public domain name")
     return city
 
 

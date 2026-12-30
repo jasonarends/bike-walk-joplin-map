@@ -54,12 +54,24 @@ def check_fields(properties: dict, fields: dict, label: str) -> None:
             raise InvalidData(f"{label}: {name} can't be {value!r}")
 
 
+def is_position(value: object) -> bool:
+    """Return True if value is a pair of usable numbers."""
+    return (
+        isinstance(value, (list, tuple)) and len(value) == 2
+        and all(isinstance(n, (int, float)) and math.isfinite(n) for n in value)
+    )
+
+
+def is_line(geometry: dict | None) -> bool:
+    """Return True if geometry is one or more lines with usable coordinates."""
+    kind, coordinates = (geometry or {}).get("type"), (geometry or {}).get("coordinates")
+    lines = {"LineString": [coordinates], "MultiLineString": coordinates}.get(kind)
+    return bool(lines) and all(line and all(is_position(p) for p in line) for line in lines)
+
+
 def is_point(geometry: dict | None) -> bool:
     """Return True if geometry is a point with usable coordinates."""
-    if not geometry or geometry.get("type") != "Point":
-        return False
-    coordinates = geometry.get("coordinates") or []
-    return len(coordinates) == 2 and all(isinstance(n, (int, float)) and math.isfinite(n) for n in coordinates)
+    return bool(geometry) and geometry.get("type") == "Point" and is_position(geometry.get("coordinates"))
 
 
 def check_crashes(features: list[dict], city: dict) -> None:
@@ -74,10 +86,14 @@ def check_crashes(features: list[dict], city: dict) -> None:
         seen.add(properties["id"])
         try:
             dt.date.fromisoformat(properties["date"])
+            if properties["time"] is not None:
+                dt.datetime.strptime(properties["time"], "%H:%M:%S")
         except ValueError as error:
             raise InvalidData(f"{label}: {error}") from error
         if feature["geometry"] is not None and not is_point(feature["geometry"]):
             raise InvalidData(f"{label}: geometry must be a point or null")
+        if properties["killed"] < 0 or properties["injured"] < 0:
+            raise InvalidData(f"{label}: killed and injured can't be negative")
         if (properties["killed"] > 0) != (properties["severity"] == "fatal"):
             raise InvalidData(f"{label}: severity {properties['severity']} with {properties['killed']} killed")
 
@@ -91,12 +107,14 @@ def check_crashes(features: list[dict], city: dict) -> None:
 
 
 def check_lanes(features: list[dict], city: dict) -> None:
-    """Raise InvalidData unless there are lanes and each one is a named or unnamed line."""
+    """Raise InvalidData unless there are lanes and each one is a line."""
     if not features:
         raise InvalidData(f"no bike lanes in {city['name']}")
     for feature in features:
         check_fields(feature["properties"], LANE_FIELDS, "bike lane")
-        if (feature["geometry"] or {}).get("type") not in ("LineString", "MultiLineString"):
+        if not all(isinstance(detail, str) for detail in feature["properties"]["details"]):
+            raise InvalidData(f"bike lane {feature['properties']['name']}: details must be text")
+        if not is_line(feature["geometry"]):
             raise InvalidData(f"bike lane {feature['properties']['name']}: geometry must be a line")
 
 

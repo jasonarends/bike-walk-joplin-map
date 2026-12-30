@@ -23,6 +23,16 @@ def test_every_city_file_is_complete_and_its_data_matches_the_common_format(city
         assert saved["metadata"]["count"] == len(saved["features"])
 
 
+@pytest.mark.parametrize("url", [
+    "http://gis.example.org/query", "https://192.168.1.4/query", "https://localhost/query", "https://nas/query",
+    "https://nas.local/query", "https://gis.example.org:8443/query", "https://user@nas.lan/query", "file:///etc/hosts",
+])
+def test_city_files_cannot_point_at_private_addresses(url):
+    sources = {**CITY["sources"], "bike_lanes": {"layers": [{"url": url}]}}
+    with pytest.raises(city_config.InvalidCity, match="public domain name"):
+        city_config.parse_city({**CITY, "sources": sources}, "town")
+
+
 @pytest.mark.parametrize("change, message", [
     ({"center": None}, "needs: center"),
     ({"id": "other"}, "Make it match"),

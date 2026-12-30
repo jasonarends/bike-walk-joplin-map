@@ -32,7 +32,7 @@ def write_json(path: Path, data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_suffix(".partial")
     try:
-        partial.write_text(json.dumps(data))
+        partial.write_text(json.dumps(data, allow_nan=False))
         partial.replace(path)
     finally:
         partial.unlink(missing_ok=True)
