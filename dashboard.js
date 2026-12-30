@@ -584,8 +584,8 @@ function buildSeverityModeChart(crashes) {
 
 function buildFactorChart(crashes) {
   const FACTORS = [
-    { key: 'DR_DRINK',  label: 'Impaired (alcohol)' },
-    { key: 'DR_DRUG',   label: 'Impaired (drugs)' },
+    { key: 'DR_DRINK',  label: 'Driver impaired (alcohol)' },
+    { key: 'DR_DRUG',   label: 'Driver impaired (drugs)' },
     { key: 'SPEED',     label: 'Speeding' },
     { key: 'CELL_PHONE',label: 'Cell phone' },
     { key: 'TEXTING',   label: 'Texting' },
@@ -694,7 +694,7 @@ async function initRiskMap(allCrashes) {
     });
     roadFeats.forEach(f => drawLine(f, '#0d9488', null));
 
-    noteEl.textContent = `${facilityGrid.size.toLocaleString()} facility sample points loaded`;
+    noteEl.textContent = `${fmtNum(sidewalkFeats.length + roadFeats.length)} mapped bike lanes and trails shown`;
 
     computeFacilityGap(crashes, facilityGrid);
   } catch (err) {
@@ -730,7 +730,7 @@ async function initRiskMap(allCrashes) {
 // lookups per crash. Cell size matches the proximity threshold so we only ever
 // need to check the crash's own cell plus the 8 neighbours.
 const FACILITY_CELL_M    = 100; // grid cell width in metres
-const FACILITY_SAMPLE_M  = 50;  // line sampling step in metres
+const FACILITY_SAMPLE_M  = 5;
 class FacilityGrid {
   constructor() { this.cells = new Map(); this.size = 0; }
   _key(lat, lon) {
@@ -769,7 +769,7 @@ function sampleLinePointsIntoGrid(latlngs, grid) {
     const [lat1, lon1] = flat[i];
     const [lat2, lon2] = flat[i + 1];
     const segLen = distMFast(lat1, lon1, lat2, lon2);
-    const steps  = Math.max(1, Math.floor(segLen / FACILITY_SAMPLE_M));
+    const steps  = Math.max(1, Math.ceil(segLen / FACILITY_SAMPLE_M));
     for (let s = 0; s <= steps; s++) {
       const t = s / steps;
       grid.add(lat1 + (lat2 - lat1) * t, lon1 + (lon2 - lon1) * t);

@@ -126,6 +126,20 @@ async function checkDashboard(browser, siteUrl, options) {
   return problems;
 }
 
+async function checkMethodology(browser, siteUrl, options) {
+  const { page, problems, report, expect } = await openPage(browser, 'About the data', options);
+  try {
+    await page.goto(new URL('methodology.html', siteUrl).href);
+    await expect('the current numbers are missing', () => [...document.querySelectorAll('[id^="fact-"]')]
+      .every(el => /\d/.test(el.textContent) && !/Invalid|NaN|undefined/.test(el.textContent)));
+  } catch (error) {
+    report(`the check stopped: ${error.message.split('\n')[0]}`);
+  } finally {
+    await page.close();
+  }
+  return problems;
+}
+
 async function checkDataAge(siteUrl, { now, waitMs }) {
   const problems = await Promise.all(DATA_FILES.map(async name => {
     const file = `data/${name}.geojson`;
@@ -146,7 +160,7 @@ async function checkDataAge(siteUrl, { now, waitMs }) {
 }
 
 /**
- * Checks both pages and the age of the data. Returns a list of problems, empty when the site works.
+ * Checks every page and the age of the data. Returns a list of problems, empty when the site works.
  * prepare runs on each page before it loads.
  */
 async function checkSite(browser, siteUrl, { prepare = async () => {}, now = Date.now(), waitMs = DEFAULT_WAIT_MS } = {}) {
@@ -154,6 +168,7 @@ async function checkSite(browser, siteUrl, { prepare = async () => {}, now = Dat
   const results = await Promise.all([
     checkMap(browser, siteUrl, options),
     checkDashboard(browser, siteUrl, options),
+    checkMethodology(browser, siteUrl, options),
     checkDataAge(siteUrl, options),
   ]);
   return [...new Set(results.flat().map(toLine))].slice(0, MAX_PROBLEMS);
