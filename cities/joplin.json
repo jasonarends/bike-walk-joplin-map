@@ -1,0 +1,41 @@
+{
+  "id": "joplin",
+  "name": "Joplin",
+  "state": "MO",
+  "counties": ["Jasper", "Newton"],
+  "comparisonCounty": "Jasper",
+  "center": [37.0842, -94.5133],
+  "bounds": { "south": 36.95, "west": -94.65, "north": 37.2, "east": -94.35 },
+  "sources": {
+    "crashes": {
+      "adapter": "missouri_crashes",
+      "city": "JOPLIN",
+      "wholeCounties": ["JASPER"]
+    },
+    "bike_lanes": {
+      "adapter": "arcgis_lanes",
+      "layers": [
+        {
+          "url": "https://www.joplingis.org/server/rest/services/Bike_Lanes/Bike_Lanes_mxd_2024/MapServer/0/query",
+          "kind": "sidewalk",
+          "nameField": "StreetName",
+          "details": { "LaneType": "{}", "SurfaceType": "{}", "Status": "{}" }
+        },
+        {
+          "url": "https://www.joplingis.org/server/rest/services/Bike_Lanes/Bike_Lanes_mxd_2024/MapServer/1/query",
+          "kind": "street",
+          "nameField": "RoadName",
+          "details": { "Type": "{}", "Lane_Designator": "Direction {}" }
+        }
+      ]
+    },
+    "schools": {
+      "adapter": "nces_schools",
+      "city": "JOPLIN"
+    }
+  },
+  "communityInput": {
+    "points": "https://services6.arcgis.com/6TZ2wV0tqNiq5bdQ/arcgis/rest/services/BikePedInput_Jatso/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson",
+    "lines": "https://services6.arcgis.com/6TZ2wV0tqNiq5bdQ/arcgis/rest/services/BikePedInput_Line/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson"
+  }
+}

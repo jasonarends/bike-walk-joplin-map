@@ -1,0 +1,35 @@
+import json
+
+import pytest
+
+import city_config
+import formats
+import refresh
+from adapters import ADAPTERS
+
+CITY = {
+    "id": "town", "name": "Town", "state": "MO", "counties": ["Boone"], "comparisonCounty": "Boone",
+    "center": [1.0, 1.0], "bounds": {"south": 0, "west": 0, "north": 2, "east": 2}, "sources": {"crashes": {}},
+}
+
+
+@pytest.mark.parametrize("city_id", city_config.city_ids())
+def test_every_city_file_is_complete_and_its_data_matches_the_common_format(city_id):
+    city = city_config.load_city(city_id)
+    for kind, source in city["sources"].items():
+        assert source["adapter"] in ADAPTERS
+        saved = json.loads((refresh.DATA_DIR / city_id / f"{kind}.geojson").read_text())
+        formats.CHECKS[kind](saved["features"], city)
+        assert saved["metadata"]["count"] == len(saved["features"])
+
+
+@pytest.mark.parametrize("change, message", [
+    ({"center": None}, "needs: center"),
+    ({"id": "other"}, "Make it match"),
+    ({"comparisonCounty": "Cole"}, "add comparisonCounty"),
+    ({"center": [5, 5]}, "outside bounds"),
+    ({"sources": {"schools": {}}}, "needs a crashes source"),
+])
+def test_incomplete_city_files_say_what_to_fix(change, message):
+    with pytest.raises(city_config.InvalidCity, match=message):
+        city_config.parse_city({**CITY, **change}, "town")

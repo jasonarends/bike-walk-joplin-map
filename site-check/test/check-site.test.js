@@ -80,7 +80,7 @@ test('notices a layer feed that answers with no data', () => assertProblems(
 ));
 
 test('notices missing crash data', () => assertProblems(
-  answer('**/data/crashes.geojson', { status: 404, body: '' }),
+  answer('**/data/joplin/crashes.geojson', { status: 404, body: '' }),
   /crashes layer is missing/, /crash total is missing/, /chart-year is missing/, /current numbers are missing/,
 ));
 
@@ -111,6 +111,12 @@ test('explains when the map library is blocked', async () => {
   await page.close();
 });
 
+test('explains when the city settings are missing', async () => {
+  const page = await openMap(answer('**/cities/joplin.json', { status: 404, body: '' }));
+  await page.getByRole('alert').filter({ hasText: 'The map couldn’t load' }).waitFor();
+  await page.close();
+});
+
 test('still shows the map when only the drawing library is blocked', async () => {
   const errors = [];
   const page = await openMap(async target => {
@@ -127,13 +133,13 @@ test('still shows the map when only the drawing library is blocked', async () =>
 });
 
 test('marks a failed crash layer, and retries it', async () => {
-  const page = await openMap(block('**/data/crashes.geojson'));
+  const page = await openMap(block('**/data/joplin/crashes.geojson'));
   const isMarked = () => page.waitForFunction(() => document.getElementById('crashes-layer-item').textContent.includes('Unavailable right now. Turn on to retry.'));
   await page.waitForFunction(() => layerState.points);
   await page.evaluate(() => document.getElementById('toggle-crashes').click());
   await isMarked();
   assert.equal(await page.locator('#toggle-crashes').isChecked(), false);
-  await page.unroute('**/data/crashes.geojson');
+  await page.unroute('**/data/joplin/crashes.geojson');
   await page.evaluate(() => document.getElementById('toggle-crashes').click());
   await page.waitForFunction(() => layerState.crashes === 'ready' && map.hasLayer(layerGroups.crashes));
   await page.close();

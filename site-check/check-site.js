@@ -5,7 +5,7 @@ const DEFAULT_WAIT_MS = 30000;
 const MAX_DATA_AGE_DAYS = 10;
 const MAX_PROBLEM_CHARS = 500;
 const MAX_PROBLEMS = 50;
-const DATA_FILES = ['crashes', 'bike_facilities', 'joplin_schools'];
+const DATA_FILES = ['crashes', 'bike_lanes', 'schools'];
 const TABS = ['overview', 'when', 'where', 'who', 'risk'];
 
 /** Returns text as one short line without control characters. */
@@ -142,7 +142,7 @@ async function checkMethodology(browser, siteUrl, options) {
 
 async function checkDataAge(siteUrl, { now, waitMs }) {
   const problems = await Promise.all(DATA_FILES.map(async name => {
-    const file = `data/${name}.geojson`;
+    const file = `data/joplin/${name}.geojson`;
     try {
       const response = await fetch(new URL(file, siteUrl), { signal: AbortSignal.timeout(waitMs) });
       if (!response.ok) return `Data: HTTP ${response.status} from ${file}`;
