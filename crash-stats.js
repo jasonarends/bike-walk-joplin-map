@@ -2,6 +2,21 @@ const CrashStats = (() => {
   const SEVERITY_LABELS = { fatal: 'Fatal', injury: 'Injury', property_damage: 'Property Damage' };
   const MODE_LABELS = { pedestrian: 'Pedestrian', bicycle: 'Bicycle' };
 
+  const LIGHT_LABELS = {
+    daylight: 'Daylight',
+    dawn_or_dusk: 'Dawn or dusk',
+    dark_with_street_lights: 'Dark, street lights on',
+    dark_without_street_lights: 'Dark, no street lights',
+    dark: 'Dark, street lights unknown',
+    other: 'Other',
+    unknown: 'Unknown',
+  };
+
+  /** Returns the text to show for a light value. */
+  function lightLabel(light) {
+    return LIGHT_LABELS[light];
+  }
+
   /** Returns the text to show for a crash's severity. */
   function severityLabel(f) {
     return SEVERITY_LABELS[f.properties.severity];
@@ -150,7 +165,7 @@ const CrashStats = (() => {
   }
 
   return {
-    severityLabel, modeLabel, placeLabel, hasPoint, isInjuryOrFatal, placed, unplacedCount,
+    severityLabel, modeLabel, lightLabel, placeLabel, hasPoint, isInjuryOrFatal, placed, unplacedCount,
     summarize, yearRange, injuryFatalByYear, injuryFatalByMonth, modeByYear,
     fatalShareByMode, facilityGap, scopes, countBy, factorPercent,
   };

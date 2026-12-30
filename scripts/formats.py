@@ -8,6 +8,9 @@ import math
 from city_config import is_inside
 
 YES_NO = {"yes", "no", "unknown"}
+LIGHT = {
+    "daylight", "dawn_or_dusk", "dark_with_street_lights", "dark_without_street_lights", "dark", "other", "unknown",
+}
 WEEKDAYS = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun", None}
 MAX_OUTSIDE_SHARE = 0.05
 
@@ -25,7 +28,7 @@ CRASH_FIELDS = {
     "county": str,
     "street": (str, type(None)),
     "crossStreet": (str, type(None)),
-    "light": str,
+    "light": LIGHT,
     "driverAlcohol": YES_NO,
     "driverDrugs": YES_NO,
     "speeding": YES_NO,

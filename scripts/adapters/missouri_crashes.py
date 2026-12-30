@@ -26,7 +26,15 @@ MODES = {"Pedestrian": "pedestrian", "Pedalcycle": "bicycle"}
 SEVERITIES = {"Fatal": "fatal", "Personal Injury": "injury", "Property Damage": "property_damage"}
 ANSWERS = {"Y": "yes", "N": "no"}
 STREET_PREFIXES = {
-    "CST ": "", "PVT ": "", "PP ": "", "MO ": "MO-", "US ": "US-", "IS ": "I-", "RT ": "RT ", "LP ": "LP ", "BU ": "BUS ",
+    "CST ": "", "PVT ": "", "PP ": "", "MO ": "MO-", "US ": "US-", "IS ": "I-", "RT ": "Route ", "LP ": "Loop ", "BU ": "Business ",
+}
+LIGHT = {
+    "Daylight": "daylight",
+    "Dawn/Dusk": "dawn_or_dusk",
+    "Dark-Lighted": "dark_with_street_lights",
+    "Dark-Unlighted": "dark_without_street_lights",
+    "Dark-Unknown Lighting": "dark",
+    "Other": "other",
 }
 NO_COORDINATE = 1
 OUTSIDE_CITIES = "NON-CITY OR UNINCORPORATED"
@@ -125,7 +133,7 @@ def read_crash(feature: dict, city_name: str) -> dict:
             "county": county.title(),
             "street": clean_street(raw.get("ON_STREET")),
             "crossStreet": clean_street(raw.get("AT_STREET")),
-            "light": clean(raw.get("LIGHT_COND")) or "Unknown",
+            "light": LIGHT.get(clean(raw.get("LIGHT_COND")), "unknown"),
             "driverAlcohol": read_answer(raw.get("DR_DRINK")),
             "driverDrugs": read_answer(raw.get("DR_DRUG")),
             "speeding": read_answer(raw.get("SPEED")),

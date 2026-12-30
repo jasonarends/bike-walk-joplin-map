@@ -108,12 +108,11 @@ function initTabs() {
 let city;
 
 async function main() {
-  initTabs();
-
   city = await City.load();
   const gj = await City.loadData(city, 'crashes');
   const { city: crashes, county } = CrashStats.scopes(gj.features, city);
   window._crashes = crashes;
+  initTabs();
 
   // Update header data note
   const fetched = gj.metadata?.fetched
@@ -268,7 +267,7 @@ function buildLightingDonut(crashes) {
   new Chart(document.getElementById('chart-lighting'), {
     type: 'doughnut',
     data: {
-      labels: sorted.map(([k]) => k),
+      labels: sorted.map(([light]) => CrashStats.lightLabel(light)),
       datasets: [{ data: sorted.map(([,v]) => v), backgroundColor: sorted.map((_, i) => palette[i % palette.length]), borderWidth: 2, borderColor: '#fff' }],
     },
     options: {
@@ -367,7 +366,7 @@ function initWhereMap(all) {
       <div class="crash-popup-meta">
         ${CrashStats.modeLabel(f)} · ${p.date}<br>
         ${[p.injured && `${p.injured} injured`, p.killed && `${p.killed} killed`].filter(Boolean).join(' · ')}
-        <br>${escHtml(p.light)}
+        <br>${CrashStats.lightLabel(p.light)}
       </div>
     </div>`;
     L.marker([lat, lon], { icon: crashCircle(p.severity) })
@@ -797,4 +796,22 @@ function escHtml(s) {
 // =====================================================
 // BOOT
 // =====================================================
-document.addEventListener('DOMContentLoaded', main);
+/** Replaces the page with a message, for when the crash data didn't load. */
+function showDashboardUnavailable() {
+  const message = document.createElement('p');
+  message.setAttribute('role', 'alert');
+  message.textContent = 'The crash numbers couldn’t load. Check your connection, then reload the page.';
+  const reload = document.createElement('button');
+  reload.textContent = 'Reload the page';
+  reload.addEventListener('click', () => location.reload());
+  const main = document.getElementById('dash-main');
+  main.replaceChildren(message, reload);
+  main.classList.add('is-unavailable');
+  document.getElementById('tab-bar').hidden = true;
+  document.getElementById('data-date-note').textContent = '';
+}
+
+document.addEventListener('DOMContentLoaded', () => main().catch(error => {
+  console.error('Could not show the dashboard:', error);
+  showDashboardUnavailable();
+}));

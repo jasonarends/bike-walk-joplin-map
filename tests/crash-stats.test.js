@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
 const S = require('../crash-stats.js');
 
 function crash(props, coords) {
@@ -112,6 +113,11 @@ test('factorPercent leaves unknown answers out of the base', () => {
   const rows = ['yes', 'no', 'no', 'unknown'].map(speeding => crash({ speeding }));
   assert.equal(S.factorPercent(rows, 'speeding'), 33.3);
   assert.equal(S.factorPercent([crash({ speeding: 'unknown' })], 'speeding'), 0);
+});
+
+test('every light value in the data has a label', () => {
+  const { features } = JSON.parse(readFileSync(`${__dirname}/../data/joplin/crashes.geojson`));
+  features.forEach(f => assert.ok(S.lightLabel(f.properties.light), f.properties.light));
 });
 
 test('placeLabel names the streets it knows', () => {

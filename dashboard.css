@@ -356,6 +356,13 @@ a:hover { text-decoration: underline; }
 }
 .risk-map-col, .risk-table-col { min-width: 0; }
 
+#tab-bar[hidden] { display: none; }
+#dash-main.is-unavailable { padding: 48px 20px; text-align: center; }
+#dash-main.is-unavailable button {
+  margin-top: 16px; padding: 12px 20px; border: 0; border-radius: var(--radius-sm);
+  background: var(--teal); color: var(--white); font: inherit; font-weight: 600; cursor: pointer;
+}
+
 .loading-inline {
   font-size: 13px; color: var(--ink-light); padding: 16px 0;
 }

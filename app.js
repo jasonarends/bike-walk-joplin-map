@@ -646,12 +646,12 @@ async function fetchCrashes() {
           CrashStats.placeLabel(f),
           [
             [p.date, p.time].filter(Boolean).join(' '),
-            p.city && `City: ${p.city}`,
+            !p.inCity && p.city ? `City: ${p.city}` : null,
             `Severity: ${CrashStats.severityLabel(f)}`,
             p.injured ? `${p.injured} injured` : null,
             p.killed  ? `⚠ ${p.killed} killed` : null,
             flags.length ? `Factors: ${flags.join(', ')}` : null,
-            `Light: ${p.light}`,
+            `Light: ${CrashStats.lightLabel(p.light)}`,
           ].filter(Boolean)
         ), { maxWidth: 280 })
         .addTo(group);

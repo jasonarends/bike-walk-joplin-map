@@ -30,10 +30,17 @@ def test_reads_a_state_record_into_the_common_format():
         "id": "2170004284", "date": "2017-01-31", "time": "16:10:00", "weekday": "Tue",
         "mode": "bicycle", "severity": "injury", "killed": 0, "injured": 1,
         "inCity": True, "city": "Joplin", "county": "Newton", "street": "MAIN ST", "crossStreet": None,
-        "light": "Daylight", "driverAlcohol": "yes", "driverDrugs": "unknown", "speeding": "no",
+        "light": "daylight", "driverAlcohol": "yes", "driverDrugs": "unknown", "speeding": "no",
         "phone": "no", "texting": "unknown",
     }
     formats.check_crashes([crash], CITY)
+
+
+@pytest.mark.parametrize("raw, expected", [
+    ("Dark-Unlighted", "dark_without_street_lights"), ("Dark-Lighted", "dark_with_street_lights"), (None, "unknown"),
+])
+def test_reads_light_conditions(raw, expected):
+    assert read(LIGHT_COND=raw)["properties"]["light"] == expected
 
 
 def test_reads_places_outside_the_city_and_unknown_weekdays():
@@ -42,7 +49,7 @@ def test_reads_places_outside_the_city_and_unknown_weekdays():
 
 
 @pytest.mark.parametrize("raw, expected", [
-    ("CST MAIN ST", "MAIN ST"), ("MO 43", "MO-43"), ("IS 44", "I-44"), ("BU 71", "BUS 71"), ("RT FF", "RT FF"),
+    ("CST MAIN ST", "MAIN ST"), ("MO 43", "MO-43"), ("IS 44", "I-44"), ("BU 71", "Business 71"), ("RT FF", "Route FF"), ("LP 49", "Loop 49"),
     ("PVT MALL", "MALL"), ("CRD 100", "County Rd 100"), ("CRD NEWMAN RD", "NEWMAN RD"), ("  ", None), (None, None),
 ])
 def test_cleans_street_names(raw, expected):

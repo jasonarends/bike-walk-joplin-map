@@ -81,7 +81,7 @@ test('notices a layer feed that answers with no data', () => assertProblems(
 
 test('notices missing crash data', () => assertProblems(
   answer('**/data/joplin/crashes.geojson', { status: 404, body: '' }),
-  /crashes layer is missing/, /crash total is missing/, /chart-year is missing/, /current numbers are missing/,
+  /crashes layer is missing/, /crash total is missing/, /current numbers are missing/,
 ));
 
 test('notices a blocked map library', () => assertProblems(
@@ -116,6 +116,20 @@ test('explains when the city settings are missing', async () => {
   await page.getByRole('alert').filter({ hasText: 'The map couldn’t load' }).waitFor();
   await page.close();
 });
+
+for (const file of ['cities/joplin.json', 'data/joplin/crashes.geojson']) {
+  test(`explains on the dashboard when ${file} is missing`, async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    page.setDefaultTimeout(15000);
+    await answer(`**/${file}`, { status: 404, body: '' })(page);
+    await page.goto(new URL('dashboard.html', siteUrl).href);
+    await page.getByRole('alert').filter({ hasText: 'The crash numbers couldn’t load' }).waitFor();
+    assert.ok(await page.getByRole('button', { name: 'Reload the page' }).isVisible());
+    assert.equal(await page.getByText('Loading').filter({ visible: true }).count(), 0);
+    assert.equal(await page.locator('#tab-bar').isVisible(), false);
+    await page.close();
+  });
+}
 
 test('still shows the map when only the drawing library is blocked', async () => {
   const errors = [];
