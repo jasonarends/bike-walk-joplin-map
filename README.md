@@ -52,7 +52,7 @@ flowchart LR
         JATSO[JATSO ArcGIS]
     end
     BOX[Always-on machine<br/>Python refresh, twice weekly]
-    REPO[(GitHub repo<br/>data/*.geojson)]
+    REPO[(GitHub repo<br/>data/CITY/*.geojson)]
     PAGES[GitHub Pages<br/>static site]
     WORKER[Cloudflare Worker + D1<br/>Turnstile check]
     GHA[GitHub Actions]
@@ -70,7 +70,7 @@ flowchart LR
 ```
 
 - **Static site, no build step.** `index.html` and `dashboard.html` load plain JavaScript and CSS. GitHub Pages serves the files from the `main` branch.
-- **Data refresh.** On an always-on machine, `scripts/update_crashes.sh` runs twice weekly. It pulls the repo, runs the three fetch scripts, and commits and pushes any changed `data/*.geojson` file.
+- **Data refresh.** On an always-on machine, `scripts/update_crashes.sh` runs twice weekly. It pulls the repo, runs `scripts/refresh.py`, and commits and pushes new or changed `data/CITY/*.geojson` files.
 - **Community reports.** A Cloudflare Worker in `worker/` stores reports in a D1 database. Cloudflare Turnstile checks each submission for spam. Reports stay pending until the owner approves them.
 - **Pinned third-party code.** Every library loaded from a CDN uses an exact version and a `sha384` integrity hash. The `Check CDN pins` workflow runs `scripts/check_cdn_pins.py` on every pull request and push to `main`. The Turnstile script is the one exception, because Cloudflare updates it in place.
 - **Report alert.** Every three hours, the `Report alert` workflow opens a GitHub issue when reports are waiting for review. It closes the issue when none are left.
@@ -78,19 +78,21 @@ flowchart LR
 
 ## Data sources and limits
 
-| Data | Source | Fetched by |
+| Data | Source | Adapter |
 |---|---|---|
-| Crashes | [Missouri State Highway Patrol STARS](https://www.mshp.dps.missouri.gov/TR15Map/Search), through its public ArcGIS service | `scripts/fetch_crashes.py` |
-| Bike lanes and trails | City of Joplin GIS, 2024 inventory | `scripts/fetch_bike_facilities.py` |
-| Schools | NCES EDGE 2023-24 school locations | `scripts/fetch_schools.py` |
-| Community input | JATSO ArcGIS feature services | Loaded in the browser by `app.js` |
+| Crashes | [Missouri State Highway Patrol STARS](https://www.mshp.dps.missouri.gov/TR15Map/Search), through its public ArcGIS service | `scripts/adapters/missouri_crashes.py` |
+| Bike lanes and trails | City of Joplin GIS, 2024 inventory | `scripts/adapters/arcgis_lanes.py` |
+| Schools | NCES EDGE 2023-24 school locations | `scripts/adapters/nces_schools.py` |
+| Community input | JATSO ArcGIS feature services, set in `cities/joplin.json` | Loaded in the browser by `app.js` |
+
+Each adapter turns its source into one common format, which `scripts/formats.py` checks. The files are `data/CITY/crashes.geojson`, `bike_lanes.geojson`, and `schools.geojson`.
 
 Keep these limits in mind when you read the numbers:
 
 - **Police-reported crashes only.** A crash that no officer reported isn't in the data. Near misses and unreported injuries don't appear.
-- **Pedestrian and bicycle crashes only.** The default fetch keeps crashes with the type `Pedestrian` or `Pedalcycle`. It covers a rolling 10-year window.
-- **Some crashes have no coordinates.** The fetch keeps them in `data/crashes.geojson` with `null` geometry so totals stay complete. The maps, the bike-lane figure, and the school counts leave them out. The dashboard states how many each view omits. Code that reads the file must handle a missing point.
-- **Geography.** The fetch gets every crash in Jasper County and every crash in the city of Joplin in any county. The dashboard reports the city of Joplin and shows the Jasper County total on the Overview tab.
+- **Pedestrian and bicycle crashes only.** The crash adapter keeps crashes with the type `Pedestrian` or `Pedalcycle`. It covers a rolling 10-year window.
+- **Some crashes have no coordinates.** The refresh keeps them in `data/CITY/crashes.geojson` with `null` geometry so totals stay complete. The maps, the bike-lane figure, and the school counts leave them out. The dashboard states how many each view omits. Code that reads the file must handle a missing point.
+- **Geography.** The Joplin config (`cities/joplin.json`) asks for every crash in Jasper County and every crash in the city of Joplin in any county. The dashboard reports the city of Joplin and shows the Jasper County total on the Overview tab.
 - **Property-damage crashes aren't charted by year.** State records for recent years look incomplete, and the cause isn't confirmed. The dashboard explains this under the yearly chart.
 - **Distance from a bike lane isn't cause.** The Risk & Equity tab says so next to its headline figure.
 - **Bike lane data is a 2024 snapshot** and covers only lanes and trails the city has mapped.
@@ -99,7 +101,7 @@ Keep these limits in mind when you read the numbers:
 
 You need Python 3 and Node.js 22.19 or later.
 
-1. Serve the site from the repository root. The pages fetch `data/*.geojson`, so opening the files directly doesn't work:
+1. Serve the site from the repository root. The pages fetch `data/CITY/*.geojson`, so opening the files directly doesn't work:
 
    ```bash
    python3 -m http.server 8000
@@ -114,7 +116,7 @@ A local copy shows the approved community reports, but it can't send new ones, b
 To run the Python and dashboard tests from the repository root:
 
 ```bash
-pip install pytest requests
+pip install -r tests/requirements.txt
 python3 -m pytest
 node --test tests/*.test.js
 ```
@@ -142,25 +144,21 @@ npm ci --ignore-scripts && npm test
 
 ## Refresh the data
 
-To refresh all three data files by hand, run these commands from the repository root:
+To refresh every source for every city in `cities/`, run these commands from the repository root:
 
 ```bash
 pip install requests
-python3 scripts/fetch_crashes.py
-python3 scripts/fetch_bike_facilities.py
-python3 scripts/fetch_schools.py
+python3 scripts/refresh.py
 ```
 
-`fetch_crashes.py` accepts these options:
+`refresh.py` accepts these options:
 
 | Option | Effect |
 |---|---|
-| `--years N` | Sets the rolling window to N years. |
-| `--since YYYY-MM-DD` | Starts at a fixed date instead of a rolling window. |
-| `--city NAME` | Limits the fetch to one city. |
-| `--all-types` | Includes every crash type, not only pedestrian and bicycle. The file is much larger. |
-| `--dry-run` | Counts crashes without writing a file. |
-| `--output PATH` | Writes to a different file. |
+| `--city ID` | Refreshes only this city. |
+| `--since YYYY-MM-DD` | Starts crashes at a fixed date. The default is 10 years ago. |
+
+If a source fails, or its records don't match the common format, `refresh.py` keeps that source's old file, refreshes the others, and exits with a non-zero code.
 
 ### Schedule the refresh
 
@@ -182,7 +180,20 @@ Add this line with `crontab -e` to run the refresh at 04:15 on Mondays and Thurs
 15 4 * * 1,4  cd ~/repos/bike-walk-joplin-map && scripts/update_crashes.sh >> ~/bwj-update.log 2>&1
 ```
 
-The script runs `git pull --ff-only`, runs the three fetch scripts, and commits and pushes only if a data file changed. Arguments pass through to `fetch_crashes.py`. For example, `scripts/update_crashes.sh --since 2018-01-01` uses a fixed start date.
+The script runs `git pull --ff-only`, runs `scripts/refresh.py`, and commits and pushes new or changed files under `data/`. Arguments pass through to `refresh.py`. For example, `scripts/update_crashes.sh --since 2018-01-01` uses a fixed start date.
+
+## Add a city
+
+Each city is one file in `cities/`. The pages still show only Joplin, because `DEFAULT_ID` in `city.js` is `joplin`. Choosing a city in the browser is tracked in issue #29.
+
+To add a city:
+
+1. Create `cities/ID.json`, where `ID` matches the file name. Copy `cities/joplin.json` as a starting point.
+2. For each source, set an `adapter` from `scripts/adapters/` and its settings.
+3. Run `python3 scripts/refresh.py --city ID`.
+4. Run `python3 -m pytest`.
+
+If a source is a new kind, write an adapter that returns the common format and register it in `scripts/adapters/__init__.py`.
 
 ## Community reports
 

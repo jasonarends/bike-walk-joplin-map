@@ -80,8 +80,8 @@ test('notices a layer feed that answers with no data', () => assertProblems(
 ));
 
 test('notices missing crash data', () => assertProblems(
-  answer('**/data/crashes.geojson', { status: 404, body: '' }),
-  /crashes layer is missing/, /crash total is missing/, /chart-year is missing/, /current numbers are missing/,
+  answer('**/data/joplin/crashes.geojson', { status: 404, body: '' }),
+  /crashes layer is missing/, /crash total is missing/, /current numbers are missing/,
 ));
 
 test('notices a blocked map library', () => assertProblems(
@@ -111,6 +111,58 @@ test('explains when the map library is blocked', async () => {
   await page.close();
 });
 
+test('explains when the city settings are missing', async () => {
+  const page = await openMap(answer('**/cities/joplin.json', { status: 404, body: '' }));
+  await page.getByRole('alert').filter({ hasText: 'The map couldn’t load' }).waitFor();
+  await page.close();
+});
+
+for (const file of ['cities/joplin.json', 'data/joplin/crashes.geojson']) {
+  test(`explains on the dashboard when ${file} is missing`, async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    page.setDefaultTimeout(15000);
+    await answer(`**/${file}`, { status: 404, body: '' })(page);
+    await page.goto(new URL('dashboard.html', siteUrl).href);
+    await page.getByRole('alert').filter({ hasText: 'The crash numbers couldn’t load' }).waitFor();
+    assert.ok(await page.getByRole('button', { name: 'Reload the page' }).isVisible());
+    assert.equal(await page.getByText('Loading').filter({ visible: true }).count(), 0);
+    assert.equal(await page.locator('#tab-bar').isVisible(), false);
+    await page.close();
+  });
+}
+
+async function holdFile(page, file) {
+  let release;
+  const released = new Promise(resolve => { release = resolve; });
+  await page.route(`**/${file}`, async route => { await released; await route.continue(); });
+  return release;
+}
+
+test('loads the layers that were turned on before the map was ready', async () => {
+  let release;
+  const page = await openMap(async target => { release = await holdFile(target, 'cities/joplin.json'); });
+  await page.evaluate(() => ['toggle-schools', 'toggle-crashes'].forEach(id => document.getElementById(id).click()));
+  release();
+  await page.waitForFunction(() => ['schools', 'crashes'].every(key => layerGroups[key] && map.hasLayer(layerGroups[key])));
+  await page.close();
+});
+
+test('draws the crash map when its tab is clicked before the data arrives', async () => {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(15000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const release = await holdFile(page, 'data/joplin/crashes.geojson');
+  await page.goto(new URL('dashboard.html', siteUrl).href);
+  await page.click('[data-tab="where"]');
+  release();
+  await page.waitForFunction(() => /^[1-9]/.test(document.getElementById('stat-total').textContent));
+  await page.click('[data-tab="where"]');
+  await page.waitForFunction(() => document.querySelectorAll('#map-where .leaflet-marker-icon').length > 0);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
 test('still shows the map when only the drawing library is blocked', async () => {
   const errors = [];
   const page = await openMap(async target => {
@@ -127,13 +179,13 @@ test('still shows the map when only the drawing library is blocked', async () =>
 });
 
 test('marks a failed crash layer, and retries it', async () => {
-  const page = await openMap(block('**/data/crashes.geojson'));
+  const page = await openMap(block('**/data/joplin/crashes.geojson'));
   const isMarked = () => page.waitForFunction(() => document.getElementById('crashes-layer-item').textContent.includes('Unavailable right now. Turn on to retry.'));
   await page.waitForFunction(() => layerState.points);
   await page.evaluate(() => document.getElementById('toggle-crashes').click());
   await isMarked();
   assert.equal(await page.locator('#toggle-crashes').isChecked(), false);
-  await page.unroute('**/data/crashes.geojson');
+  await page.unroute('**/data/joplin/crashes.geojson');
   await page.evaluate(() => document.getElementById('toggle-crashes').click());
   await page.waitForFunction(() => layerState.crashes === 'ready' && map.hasLayer(layerGroups.crashes));
   await page.close();

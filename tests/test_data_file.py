@@ -4,9 +4,7 @@ from pathlib import Path
 import pytest
 
 import data_file
-import fetch_bike_facilities
-import fetch_crashes
-import fetch_schools
+from adapters import missouri_crashes
 
 
 def test_write_json_creates_folder_and_replaces_file(tmp_path):
@@ -33,7 +31,37 @@ def test_failed_write_keeps_existing_file(monkeypatch, tmp_path):
     assert list(tmp_path.iterdir()) == [output]
 
 
-@pytest.mark.parametrize("script", [fetch_bike_facilities, fetch_crashes, fetch_schools])
-def test_requests_identify_the_project_and_not_a_person(script):
-    assert script.HEADERS["User-Agent"] == data_file.USER_AGENT
+def test_write_json_refuses_numbers_browsers_cannot_read(tmp_path):
+    with pytest.raises(ValueError):
+        data_file.write_json(tmp_path / "out.geojson", {"v": float("nan")})
+    assert not list(tmp_path.iterdir())
+
+
+class Answer:
+    def __init__(self, body):
+        self.body = body
+
+    def raise_for_status(self):
+        pass
+
+    def json(self):
+        return self.body
+
+
+@pytest.mark.parametrize("body, message", [
+    ({"error": {"message": "bad field"}}, "bad field"),
+    ({"features": [{}], "exceededTransferLimit": True}, "only part"),
+    ({"features": [{}], "properties": {"exceededTransferLimit": True}}, "only part"),
+])
+def test_query_rejects_errors_and_partial_lists(monkeypatch, body, message):
+    monkeypatch.setattr(data_file.requests, "get", lambda *args, **kwargs: Answer(body))
+    with pytest.raises(data_file.requests.HTTPError, match=message):
+        data_file.query_geojson("https://example.org/query", "1=1")
+
+
+def test_requests_identify_the_project_and_not_a_person(monkeypatch):
+    sent = {}
+    monkeypatch.setattr(data_file.requests, "get", lambda url, **kwargs: sent.update(kwargs) or Answer({"features": []}))
+    data_file.query_geojson("https://example.org/query", "1=1")
+    assert sent["headers"]["User-Agent"] == missouri_crashes.HEADERS["User-Agent"] == data_file.USER_AGENT
     assert "@" not in data_file.USER_AGENT

@@ -1,24 +1,12 @@
 #!/usr/bin/env bash
 #
-# Cron-driven refresh of data/crashes.geojson.
+# Refreshes data/CITY/*.geojson for every city, then commits and pushes the files that changed.
+# Arguments pass through to scripts/refresh.py, for example --since 2018-01-01.
 #
-# Usage (manual):
-#   scripts/update_crashes.sh                 # default fetch_crashes.py args
-#   scripts/update_crashes.sh --since 2018-01-01
-#
-# Usage (cron):
+# Cron:
 #   15 4 * * 1,4  cd ~/repos/bike-walk-joplin-map && scripts/update_crashes.sh >> ~/bwj-update.log 2>&1
 #
-# What it does:
-#   1. git pull --ff-only  (so we never push on top of someone else's changes)
-#   2. run the three fetch scripts: crashes (with passthrough args), bike
-#      facilities, and Joplin schools
-#   3. if any of the data/*.geojson files actually changed, commit + push
-#
-# Exit codes:
-#   0 success (with or without a data change)
-#   non-zero if the crash fetch or git steps fail; a failed crash
-#   fetch still lets the later steps run
+# Exits non-zero if git fails or any source couldn't be refreshed. A failed source keeps its old file.
 
 set -euo pipefail
 
@@ -35,41 +23,21 @@ log "git pull --ff-only"
 git pull --ff-only
 
 # ── 2. Fetch ──────────────────────────────────────────────────────────────
-log "running fetch_crashes.py $*"
-crash_status=0
-python3 scripts/fetch_crashes.py "$@" || crash_status=$?
-if [[ $crash_status -ne 0 ]]; then
-  log "ERROR: crash fetch failed with status $crash_status (keeping stale file)"
-fi
-
-log "running fetch_bike_facilities.py"
-python3 scripts/fetch_bike_facilities.py || log "WARN: bike facilities fetch failed (keeping stale file)"
-
-log "running fetch_schools.py"
-python3 scripts/fetch_schools.py || log "WARN: schools fetch failed (keeping stale file)"
+log "running refresh.py $*"
+refresh_status=0
+python3 scripts/refresh.py "$@" || refresh_status=$?
 
 # ── 3. Commit + push if any data changed ──────────────────────────────────
-data_paths=(
-  data/crashes.geojson
-  data/bike_facilities.geojson
-  data/joplin_schools.geojson
-)
-changed=()
-for p in "${data_paths[@]}"; do
-  if [[ -f "$p" ]] && ! git diff --quiet -- "$p"; then
-    changed+=("$p")
-  fi
-done
-
+git add -- data/*/*.geojson
+mapfile -t changed < <(git diff --cached --name-only -- data)
 if [[ ${#changed[@]} -eq 0 ]]; then
   log "no data changes"
 else
   log "changed: ${changed[*]}"
-  git add "${changed[@]}"
-  git commit -m "data: refresh $(printf '%s, ' "${changed[@]##*/}" | sed 's/, $//') ($(date -u +%Y-%m-%d))"
+  git commit -m "data: refresh ${changed[*]#data/} ($(date -u +%Y-%m-%d))" -- data/*/*.geojson
   git push
   log "pushed"
 fi
 
 log "=== done ==="
-exit "$crash_status"
+exit "$refresh_status"

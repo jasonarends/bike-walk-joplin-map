@@ -1,26 +1,4 @@
-// =====================================================
-// Bike Walk Joplin — Community Safety Map
-// =====================================================
-
-// ---- Config ----
-const DATA_SOURCES = {
-  jatsoPoints: 'https://services6.arcgis.com/6TZ2wV0tqNiq5bdQ/arcgis/rest/services/BikePedInput_Jatso/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson',
-  jatsoLines:  'https://services6.arcgis.com/6TZ2wV0tqNiq5bdQ/arcgis/rest/services/BikePedInput_Line/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson',
-  // City of Joplin's authoritative bike lane inventory (2024), split into two sublayers.
-  // The old JATSO_Bike_Paths FeatureServer republished sublayer 0 (sidewalk lanes) only —
-  // we go straight to the source so we also get the on-road lanes (sublayer 1).
-  cityBikeLanesSidewalk: 'https://www.joplingis.org/server/rest/services/Bike_Lanes/Bike_Lanes_mxd_2024/MapServer/0/query?where=1%3D1&outFields=*&outSR=4326&f=geojson',
-  cityBikeLanesRoad:     'https://www.joplingis.org/server/rest/services/Bike_Lanes/Bike_Lanes_mxd_2024/MapServer/1/query?where=1%3D1&outFields=*&outSR=4326&f=geojson',
-  // NCES EDGE 2023-24 school geocodes — authoritative federal data, updated annually
-  schools:   'https://nces.ed.gov/opengis/rest/services/K12_School_Locations/EDGE_GEOCODE_PUBLICSCH_2324/MapServer/0/query?where=CITY+%3D+%27JOPLIN%27+AND+STATE+%3D+%27MO%27&outFields=*&f=geojson',
-};
-
 const LOAD_TIMEOUT_MS = 15000;
-const LOCAL_DATA = {
-  bikeFacilities: 'data/bike_facilities.geojson',
-  schools: 'data/joplin_schools.geojson',
-  crashes: 'data/crashes.geojson',
-};
 
 const LAYER_UI = {
   points:  { stat: 'stat-jatso',  toggle: 'toggle-points' },
@@ -34,7 +12,7 @@ const LAYER_UI = {
 const layerState = {};
 
 // ---- Map ----
-const JOPLIN = [37.0842, -94.5133];
+let city;
 let map, crashCanvas, ICONS = {}, layerGroups = {};
 let pendingLayer = null;   // the drawn layer waiting for metadata
 let formState   = { type: null, mode: null, severity: null };
@@ -42,7 +20,7 @@ let formState   = { type: null, mode: null, severity: null };
 function initMap() {
   ICONS = createIcons();
   crashCanvas = L.canvas({ padding: 0.5 });
-  map = L.map('map', { center: JOPLIN, zoom: 13, zoomControl: false });
+  map = L.map('map', { center: city.center, zoom: 13, zoomControl: false });
 
   addBasemap(map);
 
@@ -159,7 +137,7 @@ function showLayer(key, group) {
 }
 
 async function loadJatsoPoints() {
-  const data = await fetchGeoJSON(DATA_SOURCES.jatsoPoints);
+  const data = await fetchGeoJSON(city.communityInput.points);
   const group = L.featureGroup();
   data.features.forEach(f => {
     if (!f.geometry?.coordinates) return;
@@ -174,7 +152,7 @@ async function loadJatsoPoints() {
 }
 
 async function loadJatsoLines() {
-  const data = await fetchGeoJSON(DATA_SOURCES.jatsoLines);
+  const data = await fetchGeoJSON(city.communityInput.lines);
   const group = L.featureGroup();
   data.features.forEach(f => {
     if (!f.geometry) return;
@@ -189,77 +167,22 @@ async function loadJatsoLines() {
   return group.getLayers().length;
 }
 
-/** Fetches a committed GeoJSON file, falling back to fetchLive when it is missing, invalid or empty. */
-async function fetchLocalOrLive(localPath, fetchLive) {
-  try {
-    return requireFeatures(await fetchGeoJSON(localPath));
-  } catch (err) {
-    console.warn(`Could not use ${localPath}; trying the live source:`, err);
-  }
-  return requireFeatures(await fetchLive());
-}
+const LANE_KINDS = {
+  trail:    { title: 'Off-street Trail',    badge: 'Off-street trail', style: { color: '#16a34a' } },
+  sidewalk: { title: 'Sidewalk Bike Lane',  badge: 'Sidewalk lane',    style: { color: '#14b8a6', dashArray: '6 4' } },
+  street:   { title: 'On-street Bike Lane', badge: 'On-street lane',   style: { color: '#0d9488' } },
+};
 
-function requireFeatures(collection) {
-  if (!collection.features.length) throw new Error('No features returned');
-  return collection;
-}
-
-/** Fetches both live bike lane sublayers as one collection, tagged like the committed file. */
-async function fetchLiveBikeLanes() {
-  const [sidewalk, road] = await Promise.all([
-    fetchGeoJSON(DATA_SOURCES.cityBikeLanesSidewalk),
-    fetchGeoJSON(DATA_SOURCES.cityBikeLanesRoad),
-  ]);
-  const tag = (collection, _layer) => collection.features.map(
-    f => ({ ...f, properties: { ...f.properties, _layer } }),
-  );
-  return { features: [...tag(sidewalk, 'sidewalk'), ...tag(road, 'road')] };
-}
-
-// ---- City of Joplin bike infrastructure (2024) ----
-// Sublayer 0: lanes on sidewalks + off-street trails (Frisco, Turkey Creek, MSSU, Wild Cat, Mercy Park)
-// Sublayer 1: on-street painted lanes (Broadway, Main, Zora, Connecticut, etc.)
-// Loaded as one combined "infra" group so the existing toggle/stat ("Bike Facilities") still works.
 async function loadCityBikeLanes() {
-  const { features } = await fetchLocalOrLive(LOCAL_DATA.bikeFacilities, fetchLiveBikeLanes);
-  const sidewalk = features.filter(f => f.properties?._layer !== 'road');
-  const road     = features.filter(f => f.properties?._layer === 'road');
+  const { features } = await City.loadData(city, 'bike_lanes');
   const group = L.featureGroup();
-
-  // Sidewalk sublayer — includes trails. Trail features have "Trail" in StreetName.
-  sidewalk.forEach(f => {
-    if (!f.geometry) return;
-    const coords = geoJsonCoordsToLatLng(f.geometry);
-    if (!coords) return;
-    const p = f.properties || {};
-    const name = p.StreetName || 'Unnamed';
-    const isTrail = /trail/i.test(name);
-    const badges = [
-      isTrail ? 'Off-street trail' : 'Sidewalk lane',
-      p.LaneType, p.SurfaceType, p.Status,
-    ].filter(Boolean);
-    L.polyline(coords, {
-      color: isTrail ? '#16a34a' : '#14b8a6',
-      weight: 4, opacity: 0.9,
-      dashArray: isTrail ? null : '6 4',
-    })
-      .bindPopup(makePopup(isTrail ? 'Off-street Trail' : 'Sidewalk Bike Lane', 'type-infra', name, badges), { maxWidth: 280 })
+  features.forEach(f => {
+    const { name, kind, details } = f.properties;
+    const { title, badge, style } = LANE_KINDS[kind];
+    L.polyline(geoJsonCoordsToLatLng(f.geometry), { ...style, weight: 4, opacity: 0.9 })
+      .bindPopup(makePopup(title, 'type-infra', name ?? 'Unnamed', [badge, ...details]), { maxWidth: 280 })
       .addTo(group);
   });
-
-  // Road sublayer — on-street painted lanes. Uses RoadName, not StreetName.
-  road.forEach(f => {
-    if (!f.geometry) return;
-    const coords = geoJsonCoordsToLatLng(f.geometry);
-    if (!coords) return;
-    const p = f.properties || {};
-    const name = p.RoadName || 'Unnamed segment';
-    const badges = ['On-street lane', p.Type, p.Lane_Designator && `Direction ${p.Lane_Designator}`].filter(Boolean);
-    L.polyline(coords, { color: '#0d9488', weight: 4, opacity: 0.9 })
-      .bindPopup(makePopup('On-street Bike Lane', 'type-infra', name, badges), { maxWidth: 280 })
-      .addTo(group);
-  });
-
   showLayer('infra', group);
   return group.getLayers().length;
 }
@@ -631,18 +554,14 @@ async function fetchSchools() {
   setLayerState('schools', 'loading');
   showToast('Loading schools…', 'info');
   try {
-    const data = await fetchLocalOrLive(LOCAL_DATA.schools, () => fetchGeoJSON(DATA_SOURCES.schools));
+    const data = await City.loadData(city, 'schools');
     const group = L.featureGroup();
     const zones = L.featureGroup();
 
-    // NCES returns GeoJSON: {features: [{geometry: {coordinates: [lon, lat]}, properties: {NAME, ...}}]}
     data.features.forEach(f => {
-      const p   = f.properties;
       const [lon, lat] = f.geometry.coordinates;
-      if (!lat || !lon) return;
-
-      const name  = p.NAME   ? toTitleCase(p.NAME)  : 'School';
-      const grade = p.STREET ? toTitleCase(p.STREET) : '';
+      const name = toTitleCase(f.properties.name);
+      const address = toTitleCase(f.properties.address ?? '');
 
       L.circle([lat, lon], {
         radius: 1609, color: '#1370AF', fillColor: '#1370AF',
@@ -655,7 +574,7 @@ async function fetchSchools() {
           className: '', iconSize: [22,22], iconAnchor: [11,11], popupAnchor: [0,-13],
         })
       })
-        .bindPopup(makePopup('School', 'type-school', name, [grade, '1-mile walk zone'].filter(Boolean)), { maxWidth: 260 })
+        .bindPopup(makePopup('School', 'type-school', name, [address, '1-mile walk zone'].filter(Boolean)), { maxWidth: 260 })
         .addTo(group);
     });
 
@@ -681,18 +600,14 @@ function removeSchools() {
 }
 
 // ---- Crash hotspots layer ----
-// Severity → color. STARS values: "Fatal", "Personal Injury", "Property Damage"
-function crashStyle(props) {
-  const sev = (props.SEVERITY || '').toLowerCase();
-  if (sev.startsWith('fatal'))    return { color: '#8b0000', radius: 5, weight: 1.5 };
-  if (sev.startsWith('personal')) return { color: '#e8453c', radius: 4, weight: 1   };
-  return                                  { color: '#888',    radius: 2.5, weight: 0.5 };
-}
-
-function cleanStreet(s) {
-  if (!s) return '';
-  return String(s).replace(/^(CST|CRD|ALY|PVT|PP|RP|WS|SOR|WOR|NOR)\s+/i, '').trim();
-}
+const CRASH_STYLES = {
+  fatal:           { color: '#8b0000', radius: 5,   weight: 1.5 },
+  injury:          { color: '#e8453c', radius: 4,   weight: 1 },
+  property_damage: { color: '#888',    radius: 2.5, weight: 0.5 },
+};
+const FACTOR_LABELS = {
+  driverAlcohol: 'alcohol', driverDrugs: 'drugs', speeding: 'speed', phone: 'phone', texting: 'texting',
+};
 
 let crashesLoad = null;
 
@@ -705,29 +620,17 @@ async function fetchCrashes() {
   setLayerState('crashes', 'loading');
   showToast('Loading crash data…', 'info');
   try {
-    const data = requireFeatures(await fetchGeoJSON(LOCAL_DATA.crashes));
+    const { features } = await City.loadData(city, 'crashes');
     const group = L.featureGroup();
 
-    const { features } = data;
-    const placed = features.filter(f => f.geometry?.coordinates);
-    const unplaced = features.length - placed.length;
+    const placed = CrashStats.placed(features);
+    const unplaced = CrashStats.unplacedCount(features);
 
     placed.forEach(f => {
-      const p = f.properties || {};
+      const p = f.properties;
       const [lng, lat] = f.geometry.coordinates;
-      const s = crashStyle(p);
-
-      const on = cleanStreet(p.ON_STREET);
-      const at = cleanStreet(p.AT_STREET);
-      const label = on && at ? `${on} ${p.INTER_LOC || '@'} ${at}` : (on || at || 'Unknown location');
-
-      const flags = [
-        p.DR_DRINK?.trim()  === 'Y' ? 'alcohol' : null,
-        p.DR_DRUG?.trim()   === 'Y' ? 'drugs'   : null,
-        p.SPEED?.trim()     === 'Y' ? 'speed'   : null,
-        p.CELL_PHONE?.trim()=== 'Y' ? 'phone'   : null,
-        p.TEXTING?.trim()   === 'Y' ? 'texting' : null,
-      ].filter(Boolean);
+      const s = CRASH_STYLES[p.severity];
+      const flags = Object.keys(FACTOR_LABELS).filter(key => p[key] === 'yes').map(key => FACTOR_LABELS[key]);
 
       L.circleMarker([lat, lng], {
         renderer:    crashCanvas,
@@ -739,16 +642,16 @@ async function fetchCrashes() {
         opacity:     0.85,
       })
         .bindPopup(makePopup(
-          p.ACC_TYPE || 'Crash', 'type-crash',
-          label,
+          CrashStats.modeLabel(f), 'type-crash',
+          CrashStats.placeLabel(f),
           [
-            `${p.ACC_DATE || ''} ${p.ACC_TIME || ''}`.trim() || null,
-            p.CITY ? `City: ${p.CITY}` : null,
-            `Severity: ${p.SEVERITY || 'Unknown'}`,
-            p.INJURED ? `${p.INJURED} injured` : null,
-            p.KILLED  ? `⚠ ${p.KILLED} killed` : null,
+            [p.date, p.time].filter(Boolean).join(' '),
+            !p.inCity && p.city ? `City: ${p.city}` : null,
+            `Severity: ${CrashStats.severityLabel(f)}`,
+            p.injured ? `${p.injured} injured` : null,
+            p.killed  ? `⚠ ${p.killed} killed` : null,
             flags.length ? `Factors: ${flags.join(', ')}` : null,
-            p.LIGHT_COND ? `Light: ${p.LIGHT_COND}` : null,
+            `Light: ${CrashStats.lightLabel(p.light)}`,
           ].filter(Boolean)
         ), { maxWidth: 280 })
         .addTo(group);
@@ -756,17 +659,14 @@ async function fetchCrashes() {
 
     showLayer('crashes', group);
     setLayerState('crashes', 'ready');
-    const meta = data.metadata || {};
-    const note = meta.where?.includes("Pedestrian") ? ' (ped/bike)' : '';
-    const years = features.map(f => f.properties?.ACC_DATE?.slice(0, 4)).filter(Boolean).sort();
-    const range = years.length ? ` ${years[0]}–${years[years.length - 1]}` : '';
+    const { first, last } = CrashStats.yearRange(features);
     const missing = unplaced
       ? ` ${unplaced.toLocaleString()} of ${features.length.toLocaleString()} have no GPS and are not shown.`
       : '';
     document.getElementById('crashes-layer-desc').textContent =
-      `Pedestrian and bicycle crashes${range}, Jasper County and Joplin.${missing}`;
+      `Pedestrian and bicycle crashes ${first}–${last}, ${city.comparisonCounty} County and ${city.name}.${missing}`;
     const unplacedNote = unplaced ? `; ${unplaced.toLocaleString()} without GPS not shown` : '';
-    showToast(`Loaded ${placed.length.toLocaleString()} crashes${note}${unplacedNote}`, 'success');
+    showToast(`Loaded ${placed.length.toLocaleString()} crashes (ped/bike)${unplacedNote}`, 'success');
   } catch (err) {
     console.error('Crash data failed:', err);
     showToast('Could not load crash data', 'error');
@@ -878,7 +778,7 @@ function initModal() {
 // ---- Helpers ----
 function geoJsonCoordsToLatLng(geometry) {
   if (geometry.type === 'LineString')      return geometry.coordinates.map(c => [c[1], c[0]]);
-  if (geometry.type === 'MultiLineString') return geometry.coordinates[0].map(c => [c[1], c[0]]);
+  if (geometry.type === 'MultiLineString') return geometry.coordinates.map(line => line.map(c => [c[1], c[0]]));
   return null;
 }
 
@@ -906,11 +806,20 @@ function showToast(message, type = 'info') {
 }
 
 // ---- Boot ----
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
   initModal();
   if (!window.L) { showMapUnavailable(); return; }
+  try {
+    city = await City.load();
+  } catch (err) {
+    console.error('Could not load the city settings:', err);
+    showMapUnavailable();
+    return;
+  }
   initMap();
   initLayerToggles();
+  if (isLayerWanted('schools')) loadSchools();
+  if (isLayerWanted('crashes')) loadCrashes();
   if (canDraw()) {
     initDrawToolbar();
     initMetaPanel();

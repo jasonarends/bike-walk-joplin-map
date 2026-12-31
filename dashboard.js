@@ -1,23 +1,8 @@
-// =====================================================
-// Bike Walk Joplin — Crash Dashboard
-// Reads data/crashes.geojson (written by scripts/fetch_crashes.py)
-// and computes all statistics + renders charts client-side.
-// =====================================================
-
-// External data sources (same as app.js)
-const DATA_SOURCES = {
-  cityBikeLanesSidewalk: 'https://www.joplingis.org/server/rest/services/Bike_Lanes/Bike_Lanes_mxd_2024/MapServer/0/query?where=1%3D1&outFields=*&outSR=4326&f=geojson',
-  cityBikeLanesRoad:     'https://www.joplingis.org/server/rest/services/Bike_Lanes/Bike_Lanes_mxd_2024/MapServer/1/query?where=1%3D1&outFields=*&outSR=4326&f=geojson',
-  schools:               'https://nces.ed.gov/opengis/rest/services/K12_School_Locations/EDGE_GEOCODE_PUBLICSCH_2324/MapServer/0/query?where=CITY+%3D+%27JOPLIN%27+AND+STATE+%3D+%27MO%27&outFields=*&f=geojson',
-};
-
-const JOPLIN = [37.0842, -94.5133];
-
 // BWJ palette for charts
 const CLR = {
   fatal:     '#e8453c',
   injury:    '#f5a623',
-  pdo:       '#8EB5DB',
+  property_damage: '#8EB5DB',
   ped:       '#00527A',
   bike:      '#1370AF',
   teal:      '#00527A',
@@ -44,23 +29,6 @@ Chart.defaults.plugins.tooltip.cornerRadius = 8;
 // UTILITY
 // =====================================================
 
-async function fetchJSON(url) {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`HTTP ${r.status}: ${url}`);
-  return r.json();
-}
-
-// Try a baked-in local file first (committed by the cron pipeline); if it isn't
-// there or fails to parse, fall back to hitting the live remote endpoint. Keeps
-// the dashboard working even when a cron run is skipped.
-async function fetchLocalOrRemote(localPath, remoteUrl) {
-  try {
-    const r = await fetch(localPath);
-    if (r.ok) return await r.json();
-  } catch { /* fall through */ }
-  return fetchJSON(remoteUrl);
-}
-
 // Fast approximate distance in metres using flat-earth (good to ~1% at this scale)
 function distMFast(lat1, lon1, lat2, lon2) {
   const dLat = (lat2 - lat1) * 111320;
@@ -85,33 +53,10 @@ function formatDate(dateStr) {
   return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 }
 
-// Normalize MSHP street-name prefixes to a human-readable form
-const PREFIX_MAP = {
-  'CST ': '', 'MO ':  'MO-', 'US ':  'US-', 'IS ':  'I-',
-  'RT ':  'RT ', 'LP ':  'LP ', 'BU ':  'BUS ',
-};
-function normStreet(raw) {
-  if (!raw) return '';
-  let s = raw.trim();
-  for (const [prefix, repl] of Object.entries(PREFIX_MAP)) {
-    if (s.startsWith(prefix)) { s = repl + s.slice(prefix.length); break; }
-  }
-  return s.replace(/\s+/g, ' ').trim();
-}
-
-// Severity helpers
-const sevClass = CrashStats.sevClass;
-function sevColor(sev) {
-  return { fatal: CLR.fatal, injury: CLR.injury, pdo: CLR.pdo }[sevClass(sev)] || CLR.pdo;
-}
-function sevLabel(sev) {
-  return { fatal: 'Fatal', injury: 'Injury', pdo: 'Property Damage' }[sevClass(sev)] || sev;
-}
-
 // Crash circle icon for Leaflet
-function crashCircle(sev) {
-  const fill = sevColor(sev);
-  const r = sevClass(sev) === 'fatal' ? 8 : 6;
+function crashCircle(severity) {
+  const fill = CLR[severity];
+  const r = severity === 'fatal' ? 8 : 6;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${r*2+4}" height="${r*2+4}">
     <circle cx="${r+2}" cy="${r+2}" r="${r}" fill="${fill}" stroke="white" stroke-width="1.5" opacity="0.88"/>
   </svg>`;
@@ -160,22 +105,24 @@ function initTabs() {
 // MAIN ENTRY
 // =====================================================
 
-async function main() {
-  initTabs();
+let city;
 
-  const gj = await fetchJSON('data/crashes.geojson');
-  const { city: crashes, jasper } = CrashStats.scopes(gj.features);
+async function main() {
+  city = await City.load();
+  const gj = await City.loadData(city, 'crashes');
+  const { city: crashes, county } = CrashStats.scopes(gj.features, city);
   window._crashes = crashes;
+  initTabs();
 
   // Update header data note
   const fetched = gj.metadata?.fetched
     ? new Date(gj.metadata.fetched).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
     : null;
   const dateNote = document.getElementById('data-date-note');
-  const noteTail = `${crashes.length} Joplin crashes`;
+  const noteTail = `${crashes.length} ${city.name} crashes`;
   dateNote.textContent = fetched ? `Data fetched ${fetched} · ${noteTail}` : noteTail;
 
-  renderOverview(crashes, jasper);
+  renderOverview(crashes, county);
   renderWhen(crashes);
   renderWho(crashes);
   // Where and Risk tabs init their maps lazily on first tab click
@@ -185,7 +132,7 @@ async function main() {
 // TAB 1 — OVERVIEW
 // =====================================================
 
-function renderOverview(crashes, jasper) {
+function renderOverview(crashes, county) {
   const sum = CrashStats.summarize(crashes);
 
   document.getElementById('stat-total').textContent   = fmtNum(sum.crashes);
@@ -193,10 +140,10 @@ function renderOverview(crashes, jasper) {
   document.getElementById('stat-injured').textContent = fmtNum(sum.injured);
 
   const fatalCrashes = crashes
-    .filter(f => f.properties.KILLED > 0)
-    .sort((a, b) => a.properties.ACC_DATE > b.properties.ACC_DATE ? 1 : -1);
+    .filter(f => f.properties.killed > 0)
+    .sort((a, b) => a.properties.date > b.properties.date ? 1 : -1);
   if (fatalCrashes.length) {
-    const lastDate = fatalCrashes[fatalCrashes.length - 1].properties.ACC_DATE;
+    const lastDate = fatalCrashes[fatalCrashes.length - 1].properties.date;
     const days = daysSince(lastDate);
     document.getElementById('stat-days-since').textContent = days !== null ? fmtNum(days) : '—';
     document.getElementById('stat-last-fatal-date').textContent = formatDate(lastDate);
@@ -204,21 +151,21 @@ function renderOverview(crashes, jasper) {
 
   const { first: firstYear, last: lastYear } = CrashStats.yearRange(crashes);
   document.getElementById('stat-years-label').textContent =
-    `${firstYear}–${lastYear} · city of Joplin`;
+    `${firstYear}–${lastYear} · city of ${city.name}`;
 
   const fatalPct = sum.injuryOrFatal ? ((sum.fatalCrashes / sum.injuryOrFatal) * 100).toFixed(0) : '0';
   document.getElementById('hero-summary').textContent =
     `Between ${firstYear} and ${lastYear}, ${fmtNum(sum.crashes)} crashes involving pedestrians or cyclists ` +
-    `were recorded in the city of Joplin, which spans Jasper and Newton counties: ${fmtNum(sum.pedestrian)} involving pedestrians ` +
+    `were recorded in the city of ${city.name}, which ${city.counties.length > 1 ? 'spans' : 'is in'} ${City.countiesLabel(city)}: ${fmtNum(sum.pedestrian)} involving pedestrians ` +
     `and ${fmtNum(sum.bicycle)} involving bicycle riders. Of those, ${fmtNum(sum.injuryOrFatal)} caused an injury or a death, ` +
     `and ${fmtNum(sum.fatalCrashes)} of the ${fmtNum(sum.injuryOrFatal)} (${fatalPct}%) were fatal.`;
   document.querySelectorAll('.stat-scope').forEach(el => {
-    el.textContent = `in Joplin, ${firstYear}–${lastYear}`;
+    el.textContent = `in ${city.name}, ${firstYear}–${lastYear}`;
   });
 
-  const js = CrashStats.summarize(jasper);
+  const js = CrashStats.summarize(county);
   document.getElementById('jasper-total-line').textContent =
-    `For comparison, all of Jasper County (every city, not just Joplin) recorded ${fmtNum(js.crashes)} ` +
+    `For comparison, all of ${city.comparisonCounty} County (every city, not just ${city.name}) recorded ${fmtNum(js.crashes)} ` +
     `pedestrian and bicycle crashes, ${fmtNum(js.killed)} people killed and ${fmtNum(js.injured)} injured, over the same period.`;
 
   buildYearChart(crashes);
@@ -260,8 +207,6 @@ function renderWhen(crashes) {
 
 function buildTimeHeatmap(crashes) {
   const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  // ACC_TIME is "HH:MM:SS", DAY_WEEK is "Mon     " etc
-  const dayMap = { 'Sun': 0, 'Mon': 1, 'Tue': 2, 'Wed': 3, 'Thu': 4, 'Fri': 5, 'Sat': 6 };
 
   // grid[hour][dayIndex] = count
   const grid = {};
@@ -270,11 +215,10 @@ function buildTimeHeatmap(crashes) {
   }
 
   crashes.forEach(f => {
-    const time = f.properties.ACC_TIME || '';
-    const day  = (f.properties.DAY_WEEK || '').trim().slice(0, 3);
-    const hour = parseInt(time.slice(0, 2));
-    const dayIdx = dayMap[day];
-    if (isNaN(hour) || dayIdx === undefined) return;
+    const { time, weekday } = f.properties;
+    if (!time || !weekday) return;
+    const hour = Number(time.slice(0, 2));
+    const dayIdx = DAY_LABELS.indexOf(weekday);
     grid[hour][dayIdx]++;
   });
 
@@ -317,18 +261,13 @@ function heatColor(t) {
 function lerp(a, b, t) { return a + (b - a) * t; }
 
 function buildLightingDonut(crashes) {
-  const counts = {};
-  crashes.forEach(f => {
-    const lc = f.properties.LIGHT_COND || 'Unknown';
-    counts[lc] = (counts[lc] || 0) + 1;
-  });
-  const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const sorted = CrashStats.countBy(crashes, 'light');
   const palette = [CLR.teal, CLR.blue, CLR.blueLight, CLR.injury, CLR.fatal, '#aab4c0'];
 
   new Chart(document.getElementById('chart-lighting'), {
     type: 'doughnut',
     data: {
-      labels: sorted.map(([k]) => k),
+      labels: sorted.map(([light]) => CrashStats.lightLabel(light)),
       datasets: [{ data: sorted.map(([,v]) => v), backgroundColor: sorted.map((_, i) => palette[i % palette.length]), borderWidth: 2, borderColor: '#fff' }],
     },
     options: {
@@ -392,14 +331,14 @@ function buildYearTypeLine(crashes) {
 
 function unplacedNote(all, shown) {
   const n = CrashStats.unplacedCount(all);
-  if (!n) return `All ${fmtNum(all.length)} Joplin crashes have coordinates.`;
-  return `${fmtNum(n)} of ${fmtNum(all.length)} Joplin crashes have no GPS coordinates and cannot be placed on the map. ` +
+  if (!n) return `All ${fmtNum(all.length)} ${city.name} crashes have coordinates.`;
+  return `${fmtNum(n)} of ${fmtNum(all.length)} ${city.name} crashes have no GPS coordinates and cannot be placed on the map. ` +
     `${shown}`;
 }
 
 function initWhereMap(all) {
   const crashes = CrashStats.placed(all);
-  const map = L.map('map-where', { center: JOPLIN, zoom: 13 });
+  const map = L.map('map-where', { center: city.center, zoom: 13 });
   addBasemap(map);
 
   document.getElementById('where-unplaced-note').textContent =
@@ -407,8 +346,7 @@ function initWhereMap(all) {
 
   const heatPoints = crashes.map(f => {
     const [lon, lat] = f.geometry.coordinates;
-    const weight = sevClass(f.properties.SEVERITY) === 'fatal' ? 5
-                 : sevClass(f.properties.SEVERITY) === 'injury' ? 2 : 1;
+    const weight = { fatal: 5, injury: 2, property_damage: 1 }[f.properties.severity];
     return [lat, lon, weight];
   });
   L.heatLayer(heatPoints, { radius: 22, blur: 18, maxZoom: 17, gradient: {
@@ -422,21 +360,16 @@ function initWhereMap(all) {
   crashes.forEach(f => {
     const [lon, lat] = f.geometry.coordinates;
     const p = f.properties;
-    const on  = normStreet(p.ON_STREET);
-    const at  = normStreet(p.AT_STREET);
-    const loc = on && at ? `${on} @ ${at}` : on || at || 'Unknown location';
-    const sc  = sevClass(p.SEVERITY);
-    const typeLabel = p.ACC_TYPE === 'Pedestrian' ? 'Pedestrian crash' : 'Bicycle crash';
     const popup = `<div class="crash-popup">
-      <div class="crash-popup-type ${sc}">${sevLabel(p.SEVERITY)}</div>
-      <div class="crash-popup-loc">${escHtml(loc)}</div>
+      <div class="crash-popup-type ${p.severity}">${CrashStats.severityLabel(f)}</div>
+      <div class="crash-popup-loc">${escHtml(CrashStats.placeLabel(f))}</div>
       <div class="crash-popup-meta">
-        ${p.ACC_TYPE || ''} · ${p.ACC_DATE || ''}<br>
-        ${p.INJURED ? `${p.INJURED} injured` : ''}${p.KILLED ? ` · ${p.KILLED} killed` : ''}
-        ${p.LIGHT_COND ? `<br>${p.LIGHT_COND}` : ''}
+        ${CrashStats.modeLabel(f)} · ${p.date}<br>
+        ${[p.injured && `${p.injured} injured`, p.killed && `${p.killed} killed`].filter(Boolean).join(' · ')}
+        <br>${CrashStats.lightLabel(p.light)}
       </div>
     </div>`;
-    L.marker([lat, lon], { icon: crashCircle(p.SEVERITY) })
+    L.marker([lat, lon], { icon: crashCircle(p.severity) })
       .bindPopup(popup, { maxWidth: 260 })
       .addTo(map);
   });
@@ -461,7 +394,7 @@ function buildIntersectionTable(crashes) {
     .map(c => ({
       crashes: c,
       count: c.length,
-      fatals: c.filter(f => sevClass(f.properties.SEVERITY) === 'fatal').length,
+      fatals: c.filter(f => f.properties.severity === 'fatal').length,
       label: bestLabel(c),
     }))
     .sort((a, b) => b.count - a.count || b.fatals - a.fatals)
@@ -481,19 +414,16 @@ function buildIntersectionTable(crashes) {
 }
 
 function bestLabel(crashes) {
-  // Find the most common ON_STREET @ AT_STREET pair in the cluster
   const labels = {};
   crashes.forEach(f => {
-    const on = normStreet(f.properties.ON_STREET);
-    const at = normStreet(f.properties.AT_STREET);
-    const k  = at ? `${on} @ ${at}` : on || 'Unknown';
-    labels[k] = (labels[k] || 0) + 1;
+    const label = CrashStats.placeLabel(f);
+    labels[label] = (labels[label] || 0) + 1;
   });
-  return Object.entries(labels).sort((a, b) => b[1] - a[1])[0]?.[0] || 'Unknown';
+  return Object.entries(labels).sort((a, b) => b[1] - a[1])[0][0];
 }
 
 function buildCorridorChart(crashes) {
-  const top = CrashStats.corridorCounts(crashes, normStreet).slice(0, 12);
+  const top = CrashStats.countBy(crashes, 'street').slice(0, 12);
 
   new Chart(document.getElementById('chart-corridors'), {
     type: 'bar',
@@ -525,8 +455,7 @@ function renderWho(crashes) {
 }
 
 function buildTypeDonut(crashes) {
-  const ped  = crashes.filter(f => f.properties.ACC_TYPE === 'Pedestrian').length;
-  const bike = crashes.filter(f => f.properties.ACC_TYPE === 'Pedalcycle').length;
+  const { pedestrian: ped, bicycle: bike } = CrashStats.summarize(crashes);
 
   new Chart(document.getElementById('chart-type-donut'), {
     type: 'doughnut',
@@ -584,22 +513,14 @@ function buildSeverityModeChart(crashes) {
 
 function buildFactorChart(crashes) {
   const FACTORS = [
-    { key: 'DR_DRINK',  label: 'Driver impaired (alcohol)' },
-    { key: 'DR_DRUG',   label: 'Driver impaired (drugs)' },
-    { key: 'SPEED',     label: 'Speeding' },
-    { key: 'CELL_PHONE',label: 'Cell phone' },
-    { key: 'TEXTING',   label: 'Texting' },
+    { key: 'driverAlcohol', label: 'Driver impaired (alcohol)' },
+    { key: 'driverDrugs',   label: 'Driver impaired (drugs)' },
+    { key: 'speeding',      label: 'Speeding' },
+    { key: 'phone',         label: 'Cell phone' },
+    { key: 'texting',       label: 'Texting' },
   ];
 
-  const data = FACTORS.map(fac => {
-    // 'Y ' = yes, 'N ' = no, 'U ' = unknown — exclude unknowns from denominator
-    const known = crashes.filter(f => {
-      const v = (f.properties[fac.key] || '').trim();
-      return v === 'Y' || v === 'N';
-    });
-    const yes = known.filter(f => (f.properties[fac.key] || '').trim() === 'Y').length;
-    return known.length > 0 ? parseFloat(((yes / known.length) * 100).toFixed(1)) : 0;
-  });
+  const data = FACTORS.map(factor => CrashStats.factorPercent(crashes, factor.key));
 
   new Chart(document.getElementById('chart-factors'), {
     type: 'bar',
@@ -622,8 +543,11 @@ function buildFactorChart(crashes) {
 
 function buildWeekdayChart(crashes) {
   const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const pedData  = DAYS.map(d => crashes.filter(f => f.properties.DAY_WEEK?.trim() === d && f.properties.ACC_TYPE === 'Pedestrian').length);
-  const bikeData = DAYS.map(d => crashes.filter(f => f.properties.DAY_WEEK?.trim() === d && f.properties.ACC_TYPE === 'Pedalcycle').length);
+  const countByDay = mode => DAYS.map(
+    day => crashes.filter(f => f.properties.weekday === day && f.properties.mode === mode).length,
+  );
+  const pedData = countByDay('pedestrian');
+  const bikeData = countByDay('bicycle');
 
   new Chart(document.getElementById('chart-weekday'), {
     type: 'bar',
@@ -649,52 +573,31 @@ function buildWeekdayChart(crashes) {
 // TAB 5 — RISK & EQUITY
 // =====================================================
 
+const LANE_STYLES = {
+  trail:    { color: '#16a34a' },
+  sidewalk: { color: '#14b8a6', dashArray: '6 4' },
+  street:   { color: '#0d9488' },
+};
+
 async function initRiskMap(allCrashes) {
   const crashes = CrashStats.placed(allCrashes);
-  const map = L.map('map-risk', { center: JOPLIN, zoom: 12 });
+  const map = L.map('map-risk', { center: city.center, zoom: 12 });
   addBasemap(map);
 
   const noteEl = document.getElementById('risk-map-note');
   const unplacedEl = document.getElementById('risk-unplaced-note');
   unplacedEl.textContent = unplacedNote(allCrashes, 'They are not on this map, in the bike-lane figure or in the school counts.');
 
-  // Load bike facility layers. Bake-in file is one merged FeatureCollection
-  // with properties._layer ∈ {sidewalk, road}; fall back to two live ArcGIS
-  // calls if the local file isn't published yet.
   const facilityGrid = new FacilityGrid();
   try {
-    const bakedReq = fetch('data/bike_facilities.geojson');
-    const baked    = await bakedReq.catch(() => ({ ok: false }));
-    let sidewalkFeats, roadFeats;
-    if (baked.ok) {
-      const gj = await baked.json();
-      sidewalkFeats = (gj.features || []).filter(f => f.properties?._layer !== 'road');
-      roadFeats     = (gj.features || []).filter(f => f.properties?._layer === 'road');
-    } else {
-      const [sidewalk, road] = await Promise.all([
-        fetchJSON(DATA_SOURCES.cityBikeLanesSidewalk),
-        fetchJSON(DATA_SOURCES.cityBikeLanesRoad),
-      ]);
-      sidewalkFeats = sidewalk.features || [];
-      roadFeats     = road.features || [];
-    }
-
-    const drawLine = (f, color, dashArray) => {
-      if (!f.geometry) return;
+    const { features: lanes } = await City.loadData(city, 'bike_lanes');
+    lanes.forEach(f => {
       const coords = geomToLatLng(f.geometry);
-      if (!coords) return;
-      L.polyline(coords, { color, weight: 3, opacity: 0.85, dashArray })
-        .addTo(map);
+      L.polyline(coords, { ...LANE_STYLES[f.properties.kind], weight: 3, opacity: 0.85 }).addTo(map);
       sampleLinePointsIntoGrid(coords, facilityGrid);
-    };
-
-    sidewalkFeats.forEach(f => {
-      const isTrail = /trail/i.test(f.properties?.StreetName || '');
-      drawLine(f, isTrail ? '#16a34a' : '#14b8a6', isTrail ? null : '6 4');
     });
-    roadFeats.forEach(f => drawLine(f, '#0d9488', null));
 
-    noteEl.textContent = `${fmtNum(sidewalkFeats.length + roadFeats.length)} mapped bike lanes and trails shown`;
+    noteEl.textContent = `${fmtNum(lanes.length)} mapped bike lanes and trails shown`;
 
     computeFacilityGap(crashes, facilityGrid);
   } catch (err) {
@@ -705,19 +608,15 @@ async function initRiskMap(allCrashes) {
 
   // Plot crash markers
   crashes.forEach(f => {
-    if (sevClass(f.properties.SEVERITY) === 'pdo') return; // only injury/fatal on this map
+    if (!CrashStats.isInjuryOrFatal(f)) return;
     const [lon, lat] = f.geometry.coordinates;
     const p = f.properties;
-    const on  = normStreet(p.ON_STREET);
-    const at  = normStreet(p.AT_STREET);
-    const loc = on && at ? `${on} @ ${at}` : on || at || 'Unknown';
-    const sc  = sevClass(p.SEVERITY);
     const popup = `<div class="crash-popup">
-      <div class="crash-popup-type ${sc}">${sevLabel(p.SEVERITY)}</div>
-      <div class="crash-popup-loc">${escHtml(loc)}</div>
-      <div class="crash-popup-meta">${p.ACC_TYPE || ''} · ${p.ACC_DATE || ''}</div>
+      <div class="crash-popup-type ${p.severity}">${CrashStats.severityLabel(f)}</div>
+      <div class="crash-popup-loc">${escHtml(CrashStats.placeLabel(f))}</div>
+      <div class="crash-popup-meta">${CrashStats.modeLabel(f)} · ${p.date}</div>
     </div>`;
-    L.marker([lat, lon], { icon: crashCircle(p.SEVERITY) })
+    L.marker([lat, lon], { icon: crashCircle(p.severity) })
       .bindPopup(popup, { maxWidth: 240 })
       .addTo(map);
   });
@@ -809,15 +708,15 @@ function computeFacilityGap(crashes, facilityGrid) {
     (lat, lon) => facilityGrid.hasNeighborWithin(lat, lon, FACILITY_THRESHOLD_M),
   );
   if (gap.pct === null) {
-    showFacilityGapUnavailable('No Joplin bicycle crashes have GPS coordinates to measure.');
+    showFacilityGapUnavailable(`No ${city.name} bicycle crashes have GPS coordinates to measure.`);
     return;
   }
   const { first, last } = CrashStats.yearRange(crashes);
   document.getElementById('no-facility-pct').textContent = `${gap.pct}%`;
   document.getElementById('no-facility-text').innerHTML =
-    `<strong>of bicycle crashes in Joplin were more than ${FACILITY_THRESHOLD_M} m from a mapped bike lane or trail</strong> ` +
-    `(${fmtNum(gap.noFacility)} of ${fmtNum(gap.measured)} bicycle crashes with GPS coordinates inside Joplin, ${first}–${last}, all severities). ` +
-    `Pedestrian crashes, crashes without coordinates and crashes outside Joplin are not counted. ` +
+    `<strong>of bicycle crashes in ${escHtml(city.name)} were more than ${FACILITY_THRESHOLD_M} m from a mapped bike lane or trail</strong> ` +
+    `(${fmtNum(gap.noFacility)} of ${fmtNum(gap.measured)} bicycle crashes with GPS coordinates inside ${escHtml(city.name)}, ${first}–${last}, all severities). ` +
+    `Pedestrian crashes, crashes without coordinates and crashes outside ${escHtml(city.name)} are not counted. ` +
     `Distance from a mapped lane does not show that the lane's absence caused a crash.`;
 }
 
@@ -826,19 +725,18 @@ async function loadSchoolData(crashes, map) {
   const chartWrap = document.getElementById('school-chart-wrap');
 
   try {
-    const schoolGJ = await fetchLocalOrRemote('data/joplin_schools.geojson', DATA_SOURCES.schools);
-    const schools = (schoolGJ.features || []).filter(f => f.geometry?.coordinates);
+    const { features: schools } = await City.loadData(city, 'schools');
 
     const QUARTER_MILE_M = 402;
 
     const ranked = schools.map(s => {
       const [slon, slat] = s.geometry.coordinates;
-      const name = s.properties.NAME || 'Unknown School';
+      const name = s.properties.name;
       const nearby = crashes.filter(f => {
         const [clon, clat] = f.geometry.coordinates;
         return distMFast(slat, slon, clat, clon) <= QUARTER_MILE_M;
       });
-      const fatalNearby = nearby.filter(f => sevClass(f.properties.SEVERITY) === 'fatal').length;
+      const fatalNearby = nearby.filter(f => f.properties.severity === 'fatal').length;
       return { name, count: nearby.length, fatals: fatalNearby, lat: slat, lon: slon };
     })
     .filter(s => s.count > 0)
@@ -898,4 +796,22 @@ function escHtml(s) {
 // =====================================================
 // BOOT
 // =====================================================
-document.addEventListener('DOMContentLoaded', main);
+/** Replaces the page with a message, for when the crash data didn't load. */
+function showDashboardUnavailable() {
+  const message = document.createElement('p');
+  message.setAttribute('role', 'alert');
+  message.textContent = 'The crash numbers couldn’t load. Check your connection, then reload the page.';
+  const reload = document.createElement('button');
+  reload.textContent = 'Reload the page';
+  reload.addEventListener('click', () => location.reload());
+  const main = document.getElementById('dash-main');
+  main.replaceChildren(message, reload);
+  main.classList.add('is-unavailable');
+  document.getElementById('tab-bar').hidden = true;
+  document.getElementById('data-date-note').textContent = '';
+}
+
+document.addEventListener('DOMContentLoaded', () => main().catch(error => {
+  console.error('Could not show the dashboard:', error);
+  showDashboardUnavailable();
+}));
