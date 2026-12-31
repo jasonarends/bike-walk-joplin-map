@@ -172,13 +172,32 @@ async function openRisk(prepare = async () => {}) {
   return page;
 }
 
-test('choosing a place rings its crashes on the map', async () => {
+test('choosing a place shows every crash in it, clear of the header, and choosing it again clears it', async () => {
   const page = await openRisk();
-  const place = page.locator('#places-list button').first();
-  await place.click();
-  assert.equal(await place.getAttribute('aria-pressed'), 'true');
-  const count = parseInt(await place.locator('.place-count').textContent(), 10);
-  assert.equal(await page.locator('#map-risk path[stroke-width="3"][stroke="#00527A"]').count(), count);
+  const rings = page.locator('#map-risk path[stroke-width="3"][stroke="#00527A"]');
+  const places = page.locator('#places-list button');
+  await places.first().waitFor();
+  for (let i = 0; i < await places.count(); i++) {
+    const place = places.nth(i);
+    await place.click();
+    const count = parseInt(await place.locator('.place-count').textContent(), 10);
+    assert.equal(await rings.count(), count);
+    assert.match(await page.getByRole('status').textContent(), new RegExp(`Showing ${count} bicycle crashes`));
+    await page.waitForFunction(() => {
+      const center = el => { const box = el.getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; };
+      const dots = [...document.querySelectorAll('#map-risk .leaflet-marker-icon')].map(center);
+      return [...document.querySelectorAll('#map-risk path[stroke-width="3"][stroke="#00527A"]')].map(center)
+        .every(([x, y]) => dots.some(([dx, dy]) => Math.hypot(x - dx, y - dy) < 3));
+    });
+  }
+  const mapTop = (await page.locator('#map-risk').boundingBox()).y;
+  const tabs = await page.locator('#tab-bar').boundingBox();
+  assert.ok(mapTop >= tabs.y + tabs.height, `map starts at ${mapTop}`);
+  await page.getByRole('button', { name: 'Back to the list' }).click();
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-pressed')), 'true');
+  await places.last().click();
+  assert.equal(await rings.count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Back to the list' }).count(), 0);
   await page.close();
 });
 

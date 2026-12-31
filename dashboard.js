@@ -566,6 +566,18 @@ function buildWeekdayChart(crashes) {
 // TAB 5 — RISK & EQUITY
 // =====================================================
 
+/** Returns a map marker for one crash, with its details in a popup. */
+function crashMarker(f) {
+  const [lon, lat] = f.geometry.coordinates;
+  const { severity, date } = f.properties;
+  const popup = `<div class="crash-popup">
+    <div class="crash-popup-type ${severity}">${CrashStats.severityLabel(f)}</div>
+    <div class="crash-popup-loc">${escHtml(CrashStats.placeLabel(f))}</div>
+    <div class="crash-popup-meta">${CrashStats.modeLabel(f)} · ${date}</div>
+  </div>`;
+  return L.marker([lat, lon], { icon: crashCircle(severity) }).bindPopup(popup, { maxWidth: 240 });
+}
+
 const LANE_STYLES = {
   trail:    { color: '#16a34a' },
   sidewalk: { color: '#14b8a6', dashArray: '6 4' },
@@ -600,19 +612,7 @@ async function initRiskMap(allCrashes) {
   }
 
   // Plot crash markers
-  crashes.forEach(f => {
-    if (!CrashStats.isInjuryOrFatal(f)) return;
-    const [lon, lat] = f.geometry.coordinates;
-    const p = f.properties;
-    const popup = `<div class="crash-popup">
-      <div class="crash-popup-type ${p.severity}">${CrashStats.severityLabel(f)}</div>
-      <div class="crash-popup-loc">${escHtml(CrashStats.placeLabel(f))}</div>
-      <div class="crash-popup-meta">${CrashStats.modeLabel(f)} · ${p.date}</div>
-    </div>`;
-    L.marker([lat, lon], { icon: crashCircle(p.severity) })
-      .bindPopup(popup, { maxWidth: 240 })
-      .addTo(map);
-  });
+  crashes.filter(CrashStats.isInjuryOrFatal).forEach(f => crashMarker(f).addTo(map));
 
   // Load schools
   loadSchoolData(crashes, map);
@@ -687,37 +687,61 @@ function geomToLatLng(geometry) {
 const NEAR_LANE_M = 50;
 const PLACE = { radiusM: 250, minimum: 3 };
 
-/** Lists places with several bicycle crashes. Choosing one zooms the map to it and rings its crashes. */
+/** Returns the note above the list of places. */
+function placesNote(count, { first, last }) {
+  const found = `${PLACE.minimum} or more bicycle crashes of any severity, ${first}–${last}, within ${PLACE.radiusM} meters (about 820 feet) of a crash in the middle`;
+  const far = `more than ${NEAR_LANE_M} meters (about 160 feet) from a mapped bike lane or trail`;
+  if (!count) return `No places in ${city.name} had ${found} and mostly ${far}.`;
+  return `${count} ${count === 1 ? 'place' : 'places'} in ${city.name} had ${found}. In each place, most of those crashes were ${far}. ` +
+    'The list is in order of the number of crashes. Choose a place to see it on the map.';
+}
+
+/** Lists places with several bicycle crashes. Choosing one shows it on the map, and choosing it again clears it. */
 function showPlaces(crashes, hasLaneNear, map) {
   const places = CrashStats.placesToLook(crashes, hasLaneNear, PLACE);
-  const { first, last } = CrashStats.yearRange(crashes);
-  document.getElementById('places-note').textContent = places.length
-    ? `${places.length} places in ${city.name} had ${PLACE.minimum} or more bicycle crashes close together, ${first}–${last}, ` +
-      `most of them more than ${NEAR_LANE_M} m from a mapped bike lane or trail. Choose one to see it on the map.`
-    : `No places in ${city.name} had ${PLACE.minimum} or more bicycle crashes close together and away from a mapped bike lane or trail.`;
+  document.getElementById('places-note').textContent = placesNote(places.length, CrashStats.yearRange(crashes));
 
-  const rings = L.layerGroup().addTo(map);
+  const chosen = L.layerGroup().addTo(map);
   const list = document.getElementById('places-list');
+  const result = document.getElementById('place-result');
+  const back = document.getElementById('places-back');
+  back.addEventListener('click', () => list.querySelector('[aria-pressed="true"]').focus());
+
+  const choose = (place, name, button) => {
+    const isClearing = button.getAttribute('aria-pressed') === 'true';
+    list.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === button && !isClearing)));
+    chosen.clearLayers();
+    back.hidden = isClearing;
+    if (isClearing) {
+      result.textContent = 'No place chosen.';
+      return;
+    }
+    const points = place.map(f => [f.geometry.coordinates[1], f.geometry.coordinates[0]]);
+    points.forEach(point => L.circleMarker(point, {
+      radius: 13, color: CLR.teal, weight: 3, fill: false, interactive: false,
+    }).addTo(chosen));
+    place.filter(f => !CrashStats.isInjuryOrFatal(f)).forEach(f => crashMarker(f).addTo(chosen));
+    const { fatalCrashes, injuryOrFatal } = CrashStats.summarize(place);
+    const outcomes = [
+      [fatalCrashes, 'fatal'], [injuryOrFatal - fatalCrashes, 'with injuries'], [place.length - injuryOrFatal, 'without injuries'],
+    ].filter(([count]) => count).map(([count, label]) => `${count} ${label}`).join(', ');
+    result.textContent = `Showing ${place.length} bicycle crashes: ${name} (${outcomes}). Crashes at the same spot share a ring.`;
+    map.fitBounds(L.latLngBounds(points), { padding: [50, 50], maxZoom: 17 });
+    map.getContainer().scrollIntoView({ block: 'nearest' });
+  };
+
   list.replaceChildren(...places.map(place => {
     const button = document.createElement('button');
     button.type = 'button';
     button.setAttribute('aria-pressed', 'false');
-    const name = document.createElement('span');
-    name.textContent = bestLabel(place).replace(' @ ', ' near ');
+    const name = bestLabel(place).replace(' @ ', ' near ');
+    const nameEl = document.createElement('span');
+    nameEl.textContent = name;
     const count = document.createElement('span');
     count.className = 'place-count';
     count.textContent = `${place.length} crashes`;
-    button.append(name, count);
-    button.addEventListener('click', () => {
-      list.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === button)));
-      const points = place.map(f => [f.geometry.coordinates[1], f.geometry.coordinates[0]]);
-      rings.clearLayers();
-      points.forEach(point => L.circleMarker(point, {
-        radius: 13, color: CLR.teal, weight: 3, fill: false, interactive: false,
-      }).addTo(rings));
-      map.fitBounds(L.latLngBounds(points), { padding: [50, 50], maxZoom: 17 });
-      map.getContainer().scrollIntoView({ block: 'nearest' });
-    });
+    button.append(nameEl, count);
+    button.addEventListener('click', () => choose(place, name, button));
     const item = document.createElement('li');
     item.append(button);
     return item;

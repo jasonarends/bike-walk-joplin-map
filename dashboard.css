@@ -279,7 +279,7 @@ a:hover { text-decoration: underline; }
 }
 .legend-dot--fatal  { background: var(--red); }
 .legend-dot--injury { background: var(--amber); }
-.legend-dot--pdo    { background: #aab4c0; }
+.legend-dot--pdo    { background: var(--blue-light); }
 .legend-dot--ring   { background: none; border: 2px solid var(--teal); }
 .legend-line {
   display: inline-block; width: 18px; height: 3px;
@@ -327,6 +327,7 @@ a:hover { text-decoration: underline; }
 .rank-table .fatal-count.zero { color: var(--ink-light); font-weight: 400; }
 
 /* ---- Risk & Equity tab ---- */
+.chart-desc + .chart-desc { margin-top: 8px; }
 .places-list { list-style: none; margin: 12px 0; }
 .places-list button {
   display: flex; justify-content: space-between; align-items: center; gap: 12px;
@@ -336,6 +337,9 @@ a:hover { text-decoration: underline; }
 }
 .places-list button:hover { background: var(--blue-pale); }
 .places-list button[aria-pressed="true"] { background: var(--blue-pale); box-shadow: inset 4px 0 0 var(--teal); font-weight: 600; }
+#map-risk, .places-list button { scroll-margin-top: calc(var(--chrome-h) + 12px); }
+.place-result { margin-top: 8px; font-size: 13px; color: var(--ink); line-height: 1.5; }
+#places-back { display: none; }
 .place-count { flex-shrink: 0; color: var(--ink-mid); font-variant-numeric: tabular-nums; }
 
 .risk-layout {
@@ -404,6 +408,10 @@ a:hover { text-decoration: underline; }
     grid-template-columns: 1fr;
   }
   .dash-map { height: 320px; }
+  #places-back:not([hidden]) {
+    display: block; min-height: 44px; border: 0; background: none;
+    color: var(--blue); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer;
+  }
 }
 @media (max-width: 640px) {
   .brand-tagline { display: none; }

@@ -38,6 +38,7 @@ LIGHT = {
     "Unknown": "unknown",
     None: "unknown",
 }
+COMPASS = {"N", "S", "E", "W", "NE", "NW", "SE", "SW"}
 NO_COORDINATE = 1
 OUTSIDE_CITIES = "NON-CITY OR UNINCORPORATED"
 
@@ -91,16 +92,28 @@ def clean(value: str | None) -> str | None:
     return " ".join((value or "").split()) or None
 
 
+def title_case(street: str) -> str:
+    """Return a street name in title case, keeping route letters and compass points in capitals."""
+    words = street.split(" ")
+    return " ".join(
+        word if word in COMPASS or "-" in word or before == "Route" else word[:1].upper() + word[1:].lower()
+        for before, word in zip(["", *words], words)
+    )
+
+
 def clean_street(value: str | None) -> str | None:
-    """Return a street name with the state's prefix codes made readable."""
+    """Return a readable street name without the state's prefix codes."""
     street = clean(value)
-    if street and street.startswith("CRD "):
+    if not street:
+        return None
+    if street.startswith("CRD "):
         road = street.removeprefix("CRD ")
-        return f"County Rd {road}" if road[0].isdigit() else road
+        street = f"County Rd {road}" if road[0].isdigit() else road
     for prefix, replacement in STREET_PREFIXES.items():
-        if street and street.startswith(prefix):
-            return replacement + street[len(prefix):]
-    return street
+        if street.startswith(prefix):
+            street = replacement + street.removeprefix(prefix)
+            break
+    return title_case(street.replace(" OF CST ", " OF "))
 
 
 def read_point(feature: dict) -> dict | None:
