@@ -280,6 +280,7 @@ a:hover { text-decoration: underline; }
 .legend-dot--fatal  { background: var(--red); }
 .legend-dot--injury { background: var(--amber); }
 .legend-dot--pdo    { background: #aab4c0; }
+.legend-dot--ring   { background: none; border: 2px solid var(--teal); }
 .legend-line {
   display: inline-block; width: 18px; height: 3px;
   vertical-align: middle; border-radius: 2px; margin-right: 3px;
@@ -326,27 +327,16 @@ a:hover { text-decoration: underline; }
 .rank-table .fatal-count.zero { color: var(--ink-light); font-weight: 400; }
 
 /* ---- Risk & Equity tab ---- */
-.callout-banner {
-  display: flex; align-items: center; gap: 24px;
-  background: var(--red-pale);
-  border: 1px solid rgba(232,69,60,0.2);
-  border-left: 4px solid var(--red);
-  border-radius: var(--radius);
-  padding: 20px 24px;
-  margin-bottom: 28px;
+.places-list { list-style: none; margin: 12px 0; }
+.places-list button {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  width: 100%; min-height: 44px; padding: 8px 12px;
+  border: 0; border-top: 1px solid var(--border); background: none;
+  color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
 }
-.callout-number {
-  font-size: clamp(40px, 6vw, 60px);
-  font-weight: 800;
-  color: var(--red);
-  line-height: 1;
-  flex-shrink: 0;
-  font-variant-numeric: tabular-nums;
-}
-.callout-text {
-  font-size: 15px; color: var(--ink); line-height: 1.6;
-}
-.callout-text strong { color: var(--red); }
+.places-list button:hover { background: var(--blue-pale); }
+.places-list button[aria-pressed="true"] { background: var(--blue-pale); box-shadow: inset 4px 0 0 var(--teal); font-weight: 600; }
+.place-count { flex-shrink: 0; color: var(--ink-mid); font-variant-numeric: tabular-nums; }
 
 .risk-layout {
   display: grid;
@@ -355,6 +345,7 @@ a:hover { text-decoration: underline; }
   align-items: start;
 }
 .risk-map-col, .risk-table-col { min-width: 0; }
+.risk-table-col { display: grid; gap: 20px; }
 
 #tab-bar[hidden] { display: none; }
 #dash-main.is-unavailable { padding: 48px 20px; text-align: center; }
@@ -420,7 +411,6 @@ a:hover { text-decoration: underline; }
   .panel-inner { padding: 20px 14px 48px; }
   .hero-stats { grid-template-columns: 1fr 1fr; }
   .grid-2 { grid-template-columns: 1fr; }
-  .callout-banner { flex-direction: column; gap: 10px; }
 }
 
 .chart-note { margin-top: 14px; font-size: 13px; color: var(--ink-mid); line-height: 1.55; }

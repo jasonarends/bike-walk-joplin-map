@@ -107,7 +107,7 @@ async function checkDashboard(browser, siteUrl, options) {
     await page.goto(new URL('dashboard.html', siteUrl).href);
     await expect('the crash total is missing', () => /^[1-9]/.test(document.getElementById('stat-total').textContent));
     for (const tab of TABS) await page.click(`[data-tab="${tab}"]`);
-    await expect('the bike lane figure is missing', () => /^\d+%$/.test(document.getElementById('no-facility-pct').textContent));
+    await expect('the list of places is missing', () => document.querySelectorAll('#places-list button').length > 0);
     const charts = await page.locator('canvas[id^="chart-"]').evaluateAll(all => all.map(canvas => canvas.id));
     if (!charts.length) report('there are no charts');
     await Promise.all(charts.map(id => expect(

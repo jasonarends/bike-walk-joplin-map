@@ -85,21 +85,27 @@ test('fatalShareByMode uses injury and fatal crashes as the base', () => {
   assert.equal(r.bicycle.pct, 0);
 });
 
-test('facilityGap measures only Joplin bicycle crashes with GPS', () => {
-  const rows = [
-    crash({ mode: 'bicycle' }, [-94.5, 37.08]),
-    crash({ mode: 'bicycle' }, [-94.6, 37.1]),
-    crash({ mode: 'bicycle' }, null),
-    crash({ mode: 'pedestrian' }, [-94.7, 37.2]),
-    crash({ mode: 'bicycle', inCity: false }, [-94.3, 37.18]),
-  ];
-  const near = (lat, lon) => lon === -94.5;
-  const r = S.facilityGap(rows, near);
-  assert.deepEqual(r, { measured: 2, noFacility: 1, pct: 50 });
+const bikeAt = (meters, props) => crash({ mode: 'bicycle', ...props }, [-94.5, 37 + meters / 111320]);
+const GROUPING = { radiusM: 250, minimum: 3 };
+
+test('groupNearby puts each crash in one group, largest first, and leaves out small groups', () => {
+  const large = [2000, 2100, 2200, 2300].map(m => bikeAt(m));
+  const small = [0, 200, 400].map(m => bikeAt(m));
+  const rows = [...small, ...large, bikeAt(9000), bikeAt(9100), crash({ mode: 'bicycle' }, null)];
+  const groups = S.groupNearby(rows, GROUPING);
+  assert.deepEqual(groups.map(g => g.length), [4, 3]);
+  assert.equal(new Set(groups.flat()).size, 7);
+  assert.equal(groups[1][0], small[1], 'the crash in the middle comes first');
+  assert.deepEqual(S.groupNearby([], GROUPING), []);
 });
 
-test('facilityGap returns a null percentage when nothing is measurable', () => {
-  assert.deepEqual(S.facilityGap([], () => false), { measured: 0, noFacility: 0, pct: null });
+test('placesToLook ignores pedestrian crashes and places where half or more are near a lane', () => {
+  const rows = [0, 100, 200, 220].map(m => bikeAt(m));
+  const latOf = m => 37 + m / 111320;
+  assert.equal(S.placesToLook(rows, () => false, GROUPING).length, 1);
+  assert.equal(S.placesToLook(rows, lat => lat < latOf(50), GROUPING).length, 1);
+  assert.equal(S.placesToLook(rows, lat => lat < latOf(150), GROUPING).length, 0);
+  assert.equal(S.placesToLook(rows.map(f => crash({}, f.geometry.coordinates)), () => false, GROUPING).length, 0);
 });
 
 test('countBy counts crashes without GPS, puts the most common first and skips blanks', () => {

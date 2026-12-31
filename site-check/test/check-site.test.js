@@ -163,6 +163,31 @@ test('draws the crash map when its tab is clicked before the data arrives', asyn
   await page.close();
 });
 
+async function openRisk(prepare = async () => {}) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.setDefaultTimeout(15000);
+  await prepare(page);
+  await page.goto(new URL('dashboard.html', siteUrl).href);
+  await page.click('[data-tab="risk"]');
+  return page;
+}
+
+test('choosing a place rings its crashes on the map', async () => {
+  const page = await openRisk();
+  const place = page.locator('#places-list button').first();
+  await place.click();
+  assert.equal(await place.getAttribute('aria-pressed'), 'true');
+  const count = parseInt(await place.locator('.place-count').textContent(), 10);
+  assert.equal(await page.locator('#map-risk path[stroke-width="3"][stroke="#00527A"]').count(), count);
+  await page.close();
+});
+
+test('says why the places are missing when the bike lane data is', async () => {
+  const page = await openRisk(answer('**/data/joplin/bike_lanes.geojson', { status: 404, body: '' }));
+  await page.getByText('needs the bike lane data, which couldn’t load').waitFor();
+  await page.close();
+});
+
 test('still shows the map when only the drawing library is blocked', async () => {
   const errors = [];
   const page = await openMap(async target => {

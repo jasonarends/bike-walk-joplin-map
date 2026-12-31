@@ -35,7 +35,7 @@ The dashboard covers pedestrian and bicycle crashes in the city of Joplin, inclu
 | When | Crashes by time of day, day of week, lighting condition, and month; pedestrian and bicycle crashes year over year. |
 | Where | A map of crashes with coordinates, ranked intersections, and ranked corridors. |
 | Who & How | Pedestrian versus bicycle crashes, outcomes by mode, and contributing factors. |
-| Risk & Equity | The share of bicycle crashes more than a set distance from a mapped bike lane or trail, and the schools with the most crashes nearby. |
+| Risk & Equity | Places with several bicycle crashes, mostly away from a mapped bike lane or trail, and the schools with the most crashes nearby. |
 
 ### About the data (`methodology.html`)
 
@@ -91,10 +91,10 @@ Keep these limits in mind when you read the numbers:
 
 - **Police-reported crashes only.** A crash that no officer reported isn't in the data. Near misses and unreported injuries don't appear.
 - **Pedestrian and bicycle crashes only.** The crash adapter keeps crashes with the type `Pedestrian` or `Pedalcycle`. It covers a rolling 10-year window.
-- **Some crashes have no coordinates.** The refresh keeps them in `data/CITY/crashes.geojson` with `null` geometry so totals stay complete. The maps, the bike-lane figure, and the school counts leave them out. The dashboard states how many each view omits. Code that reads the file must handle a missing point.
+- **Some crashes have no coordinates.** The refresh keeps them in `data/CITY/crashes.geojson` with `null` geometry so totals stay complete. The maps, the list of places, and the school counts leave them out. The dashboard states how many each view omits. Code that reads the file must handle a missing point.
 - **Geography.** The Joplin config (`cities/joplin.json`) asks for every crash in Jasper County and every crash in the city of Joplin in any county. The dashboard reports the city of Joplin and shows the Jasper County total on the Overview tab.
 - **Property-damage crashes aren't charted by year.** State records for recent years look incomplete, and the cause isn't confirmed. The dashboard explains this under the yearly chart.
-- **Distance from a bike lane isn't cause.** The Risk & Equity tab says so next to its headline figure.
+- **The list of places isn't a danger ranking.** Groups this small can form by chance, and no data here counts riders. The Risk & Equity tab says so under the list.
 - **Bike lane data is a 2024 snapshot** and covers only lanes and trails the city has mapped.
 
 ## Run it locally
