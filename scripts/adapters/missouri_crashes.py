@@ -38,7 +38,7 @@ LIGHT = {
     "Unknown": "unknown",
     None: "unknown",
 }
-COMPASS = {"N", "S", "E", "W", "NE", "NW", "SE", "SW"}
+CAPITALS = {"N", "S", "E", "W", "NE", "NW", "SE", "SW", "LP", "IS", "ERM", "RP", "CL", "EJ", "WJ"}
 NO_COORDINATE = 1
 OUTSIDE_CITIES = "NON-CITY OR UNINCORPORATED"
 
@@ -92,11 +92,18 @@ def clean(value: str | None) -> str | None:
     return " ".join((value or "").split()) or None
 
 
+def capitalize(word: str) -> str:
+    """Return a word with its first letter in capitals, and the letter after a leading Mc."""
+    if word.startswith("MC") and len(word) > 3:
+        return f"Mc{word[2]}{word[3:].lower()}"
+    return word[:1] + word[1:].lower()
+
+
 def title_case(street: str) -> str:
-    """Return a street name in title case, keeping route letters and compass points in capitals."""
+    """Return a street name in title case, keeping route letters, compass points and state codes in capitals."""
     words = street.split(" ")
     return " ".join(
-        word if word in COMPASS or "-" in word or before == "Route" else word[:1].upper() + word[1:].lower()
+        word if word in CAPITALS or "-" in word or before == "Route" else capitalize(word)
         for before, word in zip(["", *words], words)
     )
 

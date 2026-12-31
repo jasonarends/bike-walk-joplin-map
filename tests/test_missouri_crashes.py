@@ -50,7 +50,7 @@ def test_reads_places_outside_the_city_and_unknown_weekdays():
 
 @pytest.mark.parametrize("raw, expected", [
     ("CST MAIN ST", "Main St"), ("CST E 20TH ST", "E 20th St"), ("WEST OF CST MAIDEN LN", "West Of Maiden Ln"), ("MO 43", "MO-43"), ("IS 44", "I-44"), ("BU 71", "Business 71"), ("RT FF", "Route FF"), ("LP 49", "Loop 49"),
-    ("PVT MALL", "Mall"), ("CRD 100", "County Rd 100"), ("CRD NEWMAN RD", "Newman Rd"), ("  ", None), (None, None),
+    ("PVT MALL", "Mall"), ("CRD MCCLELLAND BLVD", "McClelland Blvd"), ("WEST OF LP 49", "West Of LP 49"), ("CRD 100", "County Rd 100"), ("CRD NEWMAN RD", "Newman Rd"), ("  ", None), (None, None),
 ])
 def test_cleans_street_names(raw, expected):
     assert missouri_crashes.clean_street(raw) == expected
