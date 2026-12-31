@@ -726,7 +726,7 @@ function showPlaces(crashes, hasLaneNear, map) {
       [fatalCrashes, 'fatal'], [injuryOrFatal - fatalCrashes, 'with injuries'], [place.length - injuryOrFatal, 'without injuries'],
     ].filter(([count]) => count).map(([count, label]) => `${count} ${label}`).join(', ');
     result.textContent = `Showing ${place.length} bicycle crashes: ${name} (${outcomes}). Crashes at the same spot share a ring.`;
-    map.fitBounds(L.latLngBounds(points), { padding: [50, 50], maxZoom: 17 });
+    map.fitBounds(L.latLngBounds(points), { padding: [50, 50], maxZoom: 17, animate: false });
     map.getContainer().scrollIntoView({ block: 'nearest' });
   };
 
