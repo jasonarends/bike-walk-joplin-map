@@ -29,13 +29,6 @@ Chart.defaults.plugins.tooltip.cornerRadius = 8;
 // UTILITY
 // =====================================================
 
-// Fast approximate distance in metres using flat-earth (good to ~1% at this scale)
-function distMFast(lat1, lon1, lat2, lon2) {
-  const dLat = (lat2 - lat1) * 111320;
-  const dLon = (lon2 - lon1) * 111320 * Math.cos(lat1 * Math.PI / 180);
-  return Math.sqrt(dLat*dLat + dLon*dLon);
-}
-
 function fmtNum(n) {
   return n.toLocaleString();
 }
@@ -573,6 +566,18 @@ function buildWeekdayChart(crashes) {
 // TAB 5 — RISK & EQUITY
 // =====================================================
 
+/** Returns a map marker for one crash, with its details in a popup. */
+function crashMarker(f) {
+  const [lon, lat] = f.geometry.coordinates;
+  const { severity, date } = f.properties;
+  const popup = `<div class="crash-popup">
+    <div class="crash-popup-type ${severity}">${CrashStats.severityLabel(f)}</div>
+    <div class="crash-popup-loc">${escHtml(CrashStats.placeLabel(f))}</div>
+    <div class="crash-popup-meta">${CrashStats.modeLabel(f)} · ${date}</div>
+  </div>`;
+  return L.marker([lat, lon], { icon: crashCircle(severity) }).bindPopup(popup, { maxWidth: 240 });
+}
+
 const LANE_STYLES = {
   trail:    { color: '#16a34a' },
   sidewalk: { color: '#14b8a6', dashArray: '6 4' },
@@ -586,7 +591,7 @@ async function initRiskMap(allCrashes) {
 
   const noteEl = document.getElementById('risk-map-note');
   const unplacedEl = document.getElementById('risk-unplaced-note');
-  unplacedEl.textContent = unplacedNote(allCrashes, 'They are not on this map, in the bike-lane figure or in the school counts.');
+  unplacedEl.textContent = unplacedNote(allCrashes, 'They are not on this map, in the list of places or in the school counts.');
 
   const facilityGrid = new FacilityGrid();
   try {
@@ -599,27 +604,15 @@ async function initRiskMap(allCrashes) {
 
     noteEl.textContent = `${fmtNum(lanes.length)} mapped bike lanes and trails shown`;
 
-    computeFacilityGap(crashes, facilityGrid);
+    showPlaces(crashes, (lat, lon) => facilityGrid.hasNeighborWithin(lat, lon, NEAR_LANE_M), map);
   } catch (err) {
     console.warn('Bike facility load failed:', err);
     noteEl.textContent = 'Bike facility data unavailable.';
-    showFacilityGapUnavailable('Bike facility data could not be loaded.');
+    document.getElementById('places-note').textContent = 'The list of places needs the bike lane data, which couldn’t load. Reload the page to try again.';
   }
 
   // Plot crash markers
-  crashes.forEach(f => {
-    if (!CrashStats.isInjuryOrFatal(f)) return;
-    const [lon, lat] = f.geometry.coordinates;
-    const p = f.properties;
-    const popup = `<div class="crash-popup">
-      <div class="crash-popup-type ${p.severity}">${CrashStats.severityLabel(f)}</div>
-      <div class="crash-popup-loc">${escHtml(CrashStats.placeLabel(f))}</div>
-      <div class="crash-popup-meta">${CrashStats.modeLabel(f)} · ${p.date}</div>
-    </div>`;
-    L.marker([lat, lon], { icon: crashCircle(p.severity) })
-      .bindPopup(popup, { maxWidth: 240 })
-      .addTo(map);
-  });
+  crashes.filter(CrashStats.isInjuryOrFatal).forEach(f => crashMarker(f).addTo(map));
 
   // Load schools
   loadSchoolData(crashes, map);
@@ -654,7 +647,7 @@ class FacilityGrid {
         const bucket = this.cells.get(`${baseCx + dx},${baseCy + dy}`);
         if (!bucket) continue;
         for (let i = 0; i < bucket.length; i++) {
-          if (distMFast(lat, lon, bucket[i][0], bucket[i][1]) < thresholdM) return true;
+          if (CrashStats.metersBetween(lat, lon, bucket[i][0], bucket[i][1]) < thresholdM) return true;
         }
       }
     }
@@ -667,7 +660,7 @@ function sampleLinePointsIntoGrid(latlngs, grid) {
   for (let i = 0; i < flat.length - 1; i++) {
     const [lat1, lon1] = flat[i];
     const [lat2, lon2] = flat[i + 1];
-    const segLen = distMFast(lat1, lon1, lat2, lon2);
+    const segLen = CrashStats.metersBetween(lat1, lon1, lat2, lon2);
     const steps  = Math.max(1, Math.ceil(segLen / FACILITY_SAMPLE_M));
     for (let s = 0; s <= steps; s++) {
       const t = s / steps;
@@ -691,33 +684,68 @@ function geomToLatLng(geometry) {
   return null;
 }
 
-const FACILITY_THRESHOLD_M = 50;
+const NEAR_LANE_M = 50;
+const PLACE = { radiusM: 250, minimum: 3 };
 
-function showFacilityGapUnavailable(reason) {
-  document.getElementById('no-facility-pct').textContent = 'N/A';
-  document.getElementById('no-facility-text').textContent = reason;
+/** Returns the note above the list of places. */
+function placesNote(count, { first, last }) {
+  const found = `${PLACE.minimum} or more bicycle crashes of any severity, ${first}–${last}, within ${PLACE.radiusM} meters (about 820 feet) of a crash in the middle`;
+  const far = `more than ${NEAR_LANE_M} meters (about 160 feet) from a mapped bike lane or trail`;
+  if (!count) return `No places in ${city.name} had ${found} and mostly ${far}.`;
+  return `${count} ${count === 1 ? 'place' : 'places'} in ${city.name} had ${found}. In each place, most of those crashes were ${far}. ` +
+    'The list is in order of the number of crashes. Choose a place to see it on the map.';
 }
 
-function computeFacilityGap(crashes, facilityGrid) {
-  if (!facilityGrid.size) {
-    showFacilityGapUnavailable('The bike facility data has no mapped lanes or trails to measure against.');
-    return;
-  }
-  const gap = CrashStats.facilityGap(
-    crashes,
-    (lat, lon) => facilityGrid.hasNeighborWithin(lat, lon, FACILITY_THRESHOLD_M),
-  );
-  if (gap.pct === null) {
-    showFacilityGapUnavailable(`No ${city.name} bicycle crashes have GPS coordinates to measure.`);
-    return;
-  }
-  const { first, last } = CrashStats.yearRange(crashes);
-  document.getElementById('no-facility-pct').textContent = `${gap.pct}%`;
-  document.getElementById('no-facility-text').innerHTML =
-    `<strong>of bicycle crashes in ${escHtml(city.name)} were more than ${FACILITY_THRESHOLD_M} m from a mapped bike lane or trail</strong> ` +
-    `(${fmtNum(gap.noFacility)} of ${fmtNum(gap.measured)} bicycle crashes with GPS coordinates inside ${escHtml(city.name)}, ${first}–${last}, all severities). ` +
-    `Pedestrian crashes, crashes without coordinates and crashes outside ${escHtml(city.name)} are not counted. ` +
-    `Distance from a mapped lane does not show that the lane's absence caused a crash.`;
+/** Lists places with several bicycle crashes. Choosing one shows it on the map, and choosing it again clears it. */
+function showPlaces(crashes, hasLaneNear, map) {
+  const places = CrashStats.placesToLook(crashes, hasLaneNear, PLACE);
+  document.getElementById('places-note').textContent = placesNote(places.length, CrashStats.yearRange(crashes));
+
+  const chosen = L.layerGroup().addTo(map);
+  const list = document.getElementById('places-list');
+  const result = document.getElementById('place-result');
+  const back = document.getElementById('places-back');
+  back.addEventListener('click', () => list.querySelector('[aria-pressed="true"]').focus());
+
+  const choose = (place, name, button) => {
+    const isClearing = button.getAttribute('aria-pressed') === 'true';
+    list.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === button && !isClearing)));
+    chosen.clearLayers();
+    back.hidden = isClearing;
+    if (isClearing) {
+      result.textContent = 'No place chosen.';
+      return;
+    }
+    const points = place.map(f => [f.geometry.coordinates[1], f.geometry.coordinates[0]]);
+    points.forEach(point => L.circleMarker(point, {
+      radius: 13, color: CLR.teal, weight: 3, fill: false, interactive: false,
+    }).addTo(chosen));
+    place.filter(f => !CrashStats.isInjuryOrFatal(f)).forEach(f => crashMarker(f).addTo(chosen));
+    const { fatalCrashes, injuryOrFatal } = CrashStats.summarize(place);
+    const outcomes = [
+      [fatalCrashes, 'fatal'], [injuryOrFatal - fatalCrashes, 'with injuries'], [place.length - injuryOrFatal, 'without injuries'],
+    ].filter(([count]) => count).map(([count, label]) => `${count} ${label}`).join(', ');
+    result.textContent = `Showing ${place.length} bicycle crashes: ${name} (${outcomes}). Crashes at the same spot share a ring.`;
+    map.fitBounds(L.latLngBounds(points), { padding: [50, 50], maxZoom: 17, animate: false });
+    map.getContainer().scrollIntoView({ block: 'nearest' });
+  };
+
+  list.replaceChildren(...places.map(place => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('aria-pressed', 'false');
+    const name = bestLabel(place).replace(' @ ', ' near ');
+    const nameEl = document.createElement('span');
+    nameEl.textContent = name;
+    const count = document.createElement('span');
+    count.className = 'place-count';
+    count.textContent = `${place.length} crashes`;
+    button.append(nameEl, count);
+    button.addEventListener('click', () => choose(place, name, button));
+    const item = document.createElement('li');
+    item.append(button);
+    return item;
+  }));
 }
 
 async function loadSchoolData(crashes, map) {
@@ -734,7 +762,7 @@ async function loadSchoolData(crashes, map) {
       const name = s.properties.name;
       const nearby = crashes.filter(f => {
         const [clon, clat] = f.geometry.coordinates;
-        return distMFast(slat, slon, clat, clon) <= QUARTER_MILE_M;
+        return CrashStats.metersBetween(slat, slon, clat, clon) <= QUARTER_MILE_M;
       });
       const fatalNearby = nearby.filter(f => f.properties.severity === 'fatal').length;
       return { name, count: nearby.length, fatals: fatalNearby, lat: slat, lon: slon };

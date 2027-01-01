@@ -125,18 +125,40 @@ const CrashStats = (() => {
     return { pedestrian: share('pedestrian'), bicycle: share('bicycle') };
   }
 
+  /** Returns the approximate distance in meters between two points, good to about 1% within a city. */
+  function metersBetween(lat1, lon1, lat2, lon2) {
+    const dLat = (lat2 - lat1) * 111320;
+    const dLon = (lon2 - lon1) * 111320 * Math.cos(lat1 * Math.PI / 180);
+    return Math.hypot(dLat, dLon);
+  }
+
   /**
-   * Returns how many bicycle crashes in the city with GPS lie farther than the
-   * facility threshold from any mapped facility. hasFacilityNear(lat, lon) answers the proximity test.
+   * Groups placed crashes that lie within radiusM of one central crash, largest group first.
+   * Each crash is in at most one group, and groups smaller than minimum are left out.
    */
-  function facilityGap(features, hasFacilityNear) {
-    const measuredRows = features.filter(f => f.properties.inCity && hasPoint(f) && f.properties.mode === 'bicycle');
-    const noFacility = measuredRows.filter(f => {
-      const [lon, lat] = f.geometry.coordinates;
-      return !hasFacilityNear(lat, lon);
-    }).length;
-    const measured = measuredRows.length;
-    return { measured, noFacility, pct: measured ? Math.round((noFacility / measured) * 100) : null };
+  function groupNearby(features, { radiusM, minimum }) {
+    const groups = [];
+    let left = placed(features);
+    while (left.length >= minimum) {
+      const candidates = left.map(center => {
+        const [lon, lat] = center.geometry.coordinates;
+        const others = left.filter(f => f !== center
+          && metersBetween(lat, lon, f.geometry.coordinates[1], f.geometry.coordinates[0]) <= radiusM);
+        return [center, ...others];
+      });
+      const largest = candidates.reduce((best, group) => (group.length > best.length ? group : best));
+      if (largest.length < minimum) break;
+      groups.push(largest);
+      left = left.filter(f => !largest.includes(f));
+    }
+    return groups;
+  }
+
+  /** Returns groups of bicycle crashes where most aren't near a lane. hasLaneNear(lat, lon) answers that for one point. */
+  function placesToLook(features, hasLaneNear, options) {
+    const isFar = f => !hasLaneNear(f.geometry.coordinates[1], f.geometry.coordinates[0]);
+    return groupNearby(features.filter(f => f.properties.mode === 'bicycle'), options)
+      .filter(group => group.filter(isFar).length > group.length / 2);
   }
 
   /** Returns the crashes inside the city, in any county, and every crash in the comparison county. */
@@ -167,7 +189,7 @@ const CrashStats = (() => {
   return {
     severityLabel, modeLabel, lightLabel, placeLabel, hasPoint, isInjuryOrFatal, placed, unplacedCount,
     summarize, yearRange, injuryFatalByYear, injuryFatalByMonth, modeByYear,
-    fatalShareByMode, facilityGap, scopes, countBy, factorPercent,
+    fatalShareByMode, metersBetween, groupNearby, placesToLook, scopes, countBy, factorPercent,
   };
 })();
 

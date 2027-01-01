@@ -163,9 +163,9 @@
           <div class="where-map-col">
             <div id="map-where" class="dash-map"></div>
             <div class="map-legend">
-              <span class="legend-dot legend-dot--fatal"></span> Fatal
-              <span class="legend-dot legend-dot--injury"></span> Injury
-              <span class="legend-dot legend-dot--pdo"></span> Property damage
+              <span><span class="legend-dot legend-dot--fatal"></span> Fatal</span>
+              <span><span class="legend-dot legend-dot--injury"></span> Injury</span>
+              <span><span class="legend-dot legend-dot--pdo"></span> Property damage</span>
             </div>
           </div>
           <div class="where-tables-col">
@@ -251,31 +251,33 @@
       <div class="panel-inner panel-inner--wide">
 
         <div class="tab-header">
-          <h2>Where is the need greatest?</h2>
-          <p>Joplin crashes mapped against the city's mapped bike lanes and trails, and the schools with the most recorded crashes nearby.</p>
-        </div>
-
-        <!-- Headline stat -->
-        <div class="callout-banner" id="callout-no-facility">
-          <div class="callout-number" id="no-facility-pct">…</div>
-          <div class="callout-text">
-            <span id="no-facility-text">Measuring bicycle crashes against mapped bike lanes and trails…</span>
-          </div>
+          <h2>Where to go and look</h2>
+          <p>Places in Joplin with several bicycle crashes close together, mostly away from a bike lane, and the schools with the most crashes nearby.</p>
         </div>
 
         <div class="risk-layout">
           <div class="risk-map-col">
             <div id="map-risk" class="dash-map"></div>
+            <p class="place-result"><span id="place-result" role="status"></span> <button type="button" id="places-back" hidden>Back to the list</button></p>
             <div class="map-legend">
-              <span class="legend-line legend-line--trail"></span> Trails &amp; sidewalk lanes
-              <span class="legend-line legend-line--road"></span> On-street lanes
-              <span class="legend-dot legend-dot--fatal"></span> Fatal crash
-              <span class="legend-dot legend-dot--injury"></span> Injury crash
+              <span><span class="legend-line legend-line--trail"></span> Trails &amp; sidewalk lanes</span>
+              <span><span class="legend-line legend-line--road"></span> On-street lanes</span>
+              <span><span class="legend-dot legend-dot--fatal"></span> Fatal crash</span>
+              <span><span class="legend-dot legend-dot--injury"></span> Injury crash</span>
+              <span><span class="legend-dot legend-dot--ring"></span> Bicycle crash in the place you chose</span>
+              <span><span class="legend-dot legend-dot--pdo"></span> No injuries (only in the place you chose)</span>
             </div>
             <p class="map-note" id="risk-unplaced-note"></p>
             <p class="map-note" id="risk-map-note">Loading bike infrastructure…</p>
           </div>
           <div class="risk-table-col">
+            <div class="chart-section">
+              <h3 class="chart-title">Places with Several Bicycle Crashes</h3>
+              <p class="chart-desc">These are places to visit, not proven danger spots. Groups this small can form by chance, and crash records don’t show how many people ride there or whether a bike lane would have helped.</p>
+              <p class="chart-desc" id="places-note">Finding places…</p>
+              <ol id="places-list" class="places-list" role="list"></ol>
+              <p class="chart-desc">When you visit, look at where people ride and whether there’s room for a bike lane.</p>
+            </div>
             <div class="chart-section">
               <h3 class="chart-title">Schools with the Most Crashes Nearby</h3>
               <p class="chart-desc">Joplin pedestrian and bicycle crashes with GPS coordinates within ¼ mile of each school, all severities. Top 12 schools shown.</p>

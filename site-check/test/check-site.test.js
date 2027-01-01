@@ -163,6 +163,50 @@ test('draws the crash map when its tab is clicked before the data arrives', asyn
   await page.close();
 });
 
+async function openRisk(prepare = async () => {}) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.setDefaultTimeout(15000);
+  await prepare(page);
+  await page.goto(new URL('dashboard.html', siteUrl).href);
+  await page.click('[data-tab="risk"]');
+  return page;
+}
+
+test('choosing a place shows every crash in it, clear of the header, and choosing it again clears it', async () => {
+  const page = await openRisk();
+  const rings = page.locator('#map-risk path[stroke-width="3"][stroke="#00527A"]');
+  const places = page.locator('#places-list button');
+  await places.first().waitFor();
+  for (let i = 0; i < await places.count(); i++) {
+    const place = places.nth(i);
+    await place.click();
+    const count = parseInt(await place.locator('.place-count').textContent(), 10);
+    assert.equal(await rings.count(), count);
+    assert.match(await page.getByRole('status').textContent(), new RegExp(`Showing ${count} bicycle crashes`));
+    await page.waitForFunction(() => {
+      const center = el => { const box = el.getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; };
+      const dots = [...document.querySelectorAll('#map-risk .leaflet-marker-icon')].map(center);
+      return [...document.querySelectorAll('#map-risk path[stroke-width="3"][stroke="#00527A"]')].map(center)
+        .every(([x, y]) => dots.some(([dx, dy]) => Math.hypot(x - dx, y - dy) < 3));
+    });
+  }
+  const mapTop = (await page.locator('#map-risk').boundingBox()).y;
+  const tabs = await page.locator('#tab-bar').boundingBox();
+  assert.ok(mapTop >= tabs.y + tabs.height, `map starts at ${mapTop}`);
+  await page.getByRole('button', { name: 'Back to the list' }).click();
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-pressed')), 'true');
+  await places.last().click();
+  assert.equal(await rings.count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Back to the list' }).count(), 0);
+  await page.close();
+});
+
+test('says why the places are missing when the bike lane data is', async () => {
+  const page = await openRisk(answer('**/data/joplin/bike_lanes.geojson', { status: 404, body: '' }));
+  await page.getByText('needs the bike lane data, which couldn’t load').waitFor();
+  await page.close();
+});
+
 test('still shows the map when only the drawing library is blocked', async () => {
   const errors = [];
   const page = await openMap(async target => {
