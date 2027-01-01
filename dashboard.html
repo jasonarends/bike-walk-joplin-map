@@ -28,7 +28,7 @@
       </div>
       <div class="header-meta">
         <span class="data-note" id="data-date-note">Loading data…</span>
-        <nav aria-label="Site"><a href="./" class="page-link">View map</a></nav>
+        <nav aria-label="Site"><a href="./" class="page-link" data-keep-city>View map</a></nav>
       </div>
     </div>
   </header>
@@ -49,31 +49,31 @@
       <div class="panel-inner">
 
         <div class="hero-section">
-          <h1 class="hero-headline">Pedestrians and cyclists are getting hurt on Joplin streets.</h1>
+          <h1 class="hero-headline">Pedestrians and cyclists are getting hurt on <span data-city="name">Joplin</span> streets.</h1>
           <p class="hero-sub" id="hero-summary">Loading…</p>
-          <p class="hero-note" id="jasper-total-line"></p>
-          <p class="hero-note"><a href="methodology.html">How these numbers are counted, and what they leave out</a></p>
+          <p class="hero-note" id="county-total-line"></p>
+          <p class="hero-note"><a href="methodology.html" data-keep-city>How these numbers are counted, and what they leave out</a></p>
         </div>
 
         <div class="hero-stats">
           <div class="hero-stat">
             <div class="hero-num" id="stat-total">—</div>
             <div class="hero-label">ped &amp; bike crashes</div>
-            <div class="hero-sub-label" id="stat-years-label">in the city of Joplin</div>
+            <div class="hero-sub-label" id="stat-years-label">in the city of <span data-city="name">Joplin</span></div>
           </div>
           <div class="hero-stat hero-stat--fatal">
             <div class="hero-num" id="stat-fatal">—</div>
             <div class="hero-label">people killed</div>
-            <div class="hero-sub-label stat-scope">in Joplin</div>
+            <div class="hero-sub-label stat-scope">in <span data-city="name">Joplin</span></div>
           </div>
           <div class="hero-stat">
             <div class="hero-num" id="stat-injured">—</div>
             <div class="hero-label">people injured</div>
-            <div class="hero-sub-label stat-scope">in Joplin</div>
+            <div class="hero-sub-label stat-scope">in <span data-city="name">Joplin</span></div>
           </div>
           <div class="hero-stat hero-stat--accent">
             <div class="hero-num" id="stat-days-since">—</div>
-            <div class="hero-label">days since last death in Joplin</div>
+            <div class="hero-label">days since last death in <span data-city="name">Joplin</span></div>
             <div class="hero-sub-label" id="stat-last-fatal-date"></div>
           </div>
         </div>
@@ -81,14 +81,14 @@
         <div class="chart-section">
           <div class="chart-header">
             <h2 class="chart-title">Injury and Fatal Crashes by Year</h2>
-            <p class="chart-desc">Joplin crashes that caused an injury or a death. The first and last years may be partial.</p>
+            <p class="chart-desc"><span data-city="name">Joplin</span> crashes that caused an injury or a death. The first and last years may be partial.</p>
           </div>
           <div class="chart-wrap chart-wrap--bar">
             <canvas id="chart-year"></canvas>
           </div>
           <details class="chart-note">
             <summary>Why aren't property-damage crashes shown?</summary>
-            <p>As of December 2026, state records for Jasper County drop from 2,156 property-damage crashes of all types in 2023 to 431 in 2024 and none in 2025. The reason hasn't been confirmed, so including them would make the yearly comparison misleading.</p>
+            <p><span data-city="damageDrop">As of December 2026, state records for Jasper County drop from 2,156 property-damage crashes of all types in 2023 to 431 in 2024 and none in 2025.</span> The reason hasn't been confirmed, so including them would make the yearly comparison misleading.</p>
           </details>
         </div>
 
@@ -101,7 +101,7 @@
 
         <div class="tab-header">
           <h2>When do crashes happen?</h2>
-          <p>When Joplin pedestrian and bicycle crashes were recorded, by hour, day, month and light condition.</p>
+          <p>When <span data-city="name">Joplin</span> pedestrian and bicycle crashes were recorded, by hour, day, month and light condition.</p>
         </div>
 
         <div class="grid-2">
@@ -155,7 +155,7 @@
 
         <div class="tab-header">
           <h2>Where do crashes happen?</h2>
-          <p>Each dot is a Joplin crash that has GPS coordinates in the MSHP STARS database. Red = fatal, amber = injury, grey = property damage only.</p>
+          <p>Each dot is a <span data-city="name">Joplin</span> crash that has GPS coordinates in the MSHP STARS database. Red = fatal, amber = injury, grey = property damage only.</p>
           <p class="map-note" id="where-unplaced-note"></p>
         </div>
 
@@ -196,14 +196,14 @@
 
         <div class="tab-header">
           <h2>Who is involved, and how bad is it?</h2>
-          <p>Who was involved in Joplin crashes, how severe they were, and which factors the reporting officer flagged.</p>
+          <p>Who was involved in <span data-city="name">Joplin</span> crashes, how severe they were, and which factors the reporting officer flagged.</p>
         </div>
 
         <div class="grid-2">
           <div class="chart-section">
             <div class="chart-header">
               <h3 class="chart-title">Pedestrian vs. Bicycle</h3>
-              <p class="chart-desc">Share of Joplin crashes by mode, all severities.</p>
+              <p class="chart-desc">Share of <span data-city="name">Joplin</span> crashes by mode, all severities.</p>
             </div>
             <div class="chart-wrap chart-wrap--donut">
               <canvas id="chart-type-donut"></canvas>
@@ -252,7 +252,7 @@
 
         <div class="tab-header">
           <h2>Where to go and look</h2>
-          <p>Places in Joplin with several bicycle crashes close together, mostly away from a bike lane, and the schools with the most crashes nearby.</p>
+          <p>Places in <span data-city="name">Joplin</span> with several bicycle crashes close together, mostly away from a bike lane, and the schools with the most crashes nearby.</p>
         </div>
 
         <div class="risk-layout">
@@ -260,7 +260,7 @@
             <div id="map-risk" class="dash-map"></div>
             <p class="place-result"><span id="place-result" role="status"></span> <button type="button" id="places-back" hidden>Back to the list</button></p>
             <div class="map-legend">
-              <span><span class="legend-line legend-line--trail"></span> Trails &amp; sidewalk lanes</span>
+              <span><span class="legend-line legend-line--trail"></span> <span id="legend-off-street">Trails and sidewalk lanes</span></span>
               <span><span class="legend-line legend-line--road"></span> On-street lanes</span>
               <span><span class="legend-dot legend-dot--fatal"></span> Fatal crash</span>
               <span><span class="legend-dot legend-dot--injury"></span> Injury crash</span>
@@ -280,7 +280,7 @@
             </div>
             <div class="chart-section">
               <h3 class="chart-title">Schools with the Most Crashes Nearby</h3>
-              <p class="chart-desc">Joplin pedestrian and bicycle crashes with GPS coordinates within ¼ mile of each school, all severities. Top 12 schools shown.</p>
+              <p class="chart-desc"><span data-city="name">Joplin</span> pedestrian and bicycle crashes with GPS coordinates within ¼ mile of each school, all severities. Top 12 schools shown.</p>
               <div id="school-loading" class="loading-inline">Loading school data…</div>
               <div class="chart-wrap chart-wrap--hbar" id="school-chart-wrap" style="display:none">
                 <canvas id="chart-schools"></canvas>
@@ -296,11 +296,11 @@
 
   <footer id="dash-footer">
     <div class="footer-inner">
-      <span><a href="methodology.html">About the data</a></span>
+      <span><a href="methodology.html" data-keep-city>About the data</a></span>
       <span class="footer-dot"></span>
-      <span>Data: <a href="https://www.mshp.dps.missouri.gov/TR15Map/Search" target="_blank" rel="noopener">MSHP STARS</a> · city of Joplin, MO (Jasper and Newton counties) · pedestrian &amp; bicycle crashes</span>
+      <span>Data: <a href="https://www.mshp.dps.missouri.gov/TR15Map/Search" target="_blank" rel="noopener">MSHP STARS</a> · city of <span data-city="name">Joplin</span>, <span data-city="state">MO</span> (<span data-city="counties">Jasper and Newton counties</span>) · pedestrian &amp; bicycle crashes</span>
       <span class="footer-dot"></span>
-      <span>Bike infrastructure: <a href="https://www.joplingis.org" target="_blank" rel="noopener">City of Joplin GIS</a> (2024)</span>
+      <span>Bike infrastructure: <a href="https://www.joplingis.org/" target="_blank" rel="noopener" data-lane-link data-city="laneSource">City of Joplin GIS</a> (<span data-city="laneEdition">2024 inventory</span>)</span>
       <span class="footer-dot"></span>
       <span>Schools: <a href="https://nces.ed.gov" target="_blank" rel="noopener">NCES EDGE 2023-24</a></span>
     </div>

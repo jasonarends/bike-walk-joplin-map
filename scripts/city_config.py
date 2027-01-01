@@ -7,7 +7,11 @@ import re
 from pathlib import Path
 
 CITIES_DIR = Path(__file__).resolve().parent.parent / "cities"
-REQUIRED = ("id", "name", "state", "counties", "comparisonCounty", "center", "bounds", "sources")
+REQUIRED = (
+    "id", "name", "state", "counties", "comparisonCounty", "center", "bounds", "sources",
+    "laneSource", "propertyDamageDrop", "placesChecked",
+)
+REQUIRED_PARTS = {"laneSource": ("name", "url", "edition", "note"), "propertyDamageDrop": ("asOf", "in2023", "in2024")}
 
 LOCAL_SUFFIXES = "local|localhost|internal|lan|home|arpa|test"
 PUBLIC_URL = re.compile(rf"https://(?:[a-z0-9-]+\.)+(?!(?:{LOCAL_SUFFIXES})/)[a-z]{{2,}}/", re.IGNORECASE)
@@ -29,6 +33,10 @@ def list_urls(value: object) -> list[str]:
 def parse_city(city: dict, file_id: str) -> dict:
     """Return city if it's complete, or raise InvalidCity saying what to fix."""
     missing = [key for key in REQUIRED if not city.get(key)]
+    missing += [
+        f"{key}.{part}" for key, parts in REQUIRED_PARTS.items() if city.get(key)
+        for part in parts if city[key].get(part) in (None, "")
+    ]
     if missing:
         raise InvalidCity(f"cities/{file_id}.json needs: {', '.join(missing)}")
     if city["id"] != file_id:
@@ -42,6 +50,8 @@ def parse_city(city: dict, file_id: str) -> dict:
             f"cities/{file_id}.json: add {city['comparisonCounty'].upper()} to the crash source's wholeCounties,"
             " so the county total includes every crash there"
         )
+    if "/rest/services/" in city["laneSource"]["url"]:
+        raise InvalidCity(f"cities/{file_id}.json: laneSource.url must be a page people can read, not a data service")
     lat, lon = city["center"]
     if not is_inside(city["bounds"], lat, lon):
         raise InvalidCity(f"cities/{file_id}.json: center is outside bounds")

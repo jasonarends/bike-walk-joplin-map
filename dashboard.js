@@ -102,6 +102,7 @@ let city;
 
 async function main() {
   city = await City.load();
+  City.show(city);
   const gj = await City.loadData(city, 'crashes');
   const { city: crashes, county } = CrashStats.scopes(gj.features, city);
   window._crashes = crashes;
@@ -112,7 +113,7 @@ async function main() {
     ? new Date(gj.metadata.fetched).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
     : null;
   const dateNote = document.getElementById('data-date-note');
-  const noteTail = `${crashes.length} ${city.name} crashes`;
+  const noteTail = `${fmtNum(crashes.length)} crashes`;
   dateNote.textContent = fetched ? `Data fetched ${fetched} · ${noteTail}` : noteTail;
 
   renderOverview(crashes, county);
@@ -156,10 +157,10 @@ function renderOverview(crashes, county) {
     el.textContent = `in ${city.name}, ${firstYear}–${lastYear}`;
   });
 
-  const js = CrashStats.summarize(county);
-  document.getElementById('jasper-total-line').textContent =
-    `For comparison, all of ${city.comparisonCounty} County (every city, not just ${city.name}) recorded ${fmtNum(js.crashes)} ` +
-    `pedestrian and bicycle crashes, ${fmtNum(js.killed)} people killed and ${fmtNum(js.injured)} injured, over the same period.`;
+  const countySum = CrashStats.summarize(county);
+  document.getElementById('county-total-line').textContent =
+    `For comparison, all of ${city.comparisonCounty} County (every city, not just ${city.name}) recorded ${fmtNum(countySum.crashes)} ` +
+    `pedestrian and bicycle crashes, ${fmtNum(countySum.killed)} people killed and ${fmtNum(countySum.injured)} injured, over the same period.`;
 
   buildYearChart(crashes);
 }
@@ -584,6 +585,12 @@ const LANE_STYLES = {
   street:   { color: '#0d9488' },
 };
 
+/** Returns the legend text for the kinds of off-street lanes a city has. */
+function offStreetLabel(kinds) {
+  if (!kinds.has('sidewalk')) return 'Trails';
+  return kinds.has('trail') ? 'Trails and sidewalk lanes' : 'Sidewalk lanes';
+}
+
 async function initRiskMap(allCrashes) {
   const crashes = CrashStats.placed(allCrashes);
   const map = L.map('map-risk', { center: city.center, zoom: 12 });
@@ -602,7 +609,9 @@ async function initRiskMap(allCrashes) {
       sampleLinePointsIntoGrid(coords, facilityGrid);
     });
 
-    noteEl.textContent = `${fmtNum(lanes.length)} mapped bike lanes and trails shown`;
+    noteEl.textContent = `${fmtNum(lanes.length)} mapped bike lane and trail segments shown`;
+    const kinds = new Set(lanes.map(f => f.properties.kind));
+    document.getElementById('legend-off-street').textContent = offStreetLabel(kinds);
 
     showPlaces(crashes, (lat, lon) => facilityGrid.hasNeighborWithin(lat, lon, NEAR_LANE_M), map);
   } catch (err) {
@@ -686,6 +695,7 @@ function geomToLatLng(geometry) {
 
 const NEAR_LANE_M = 50;
 const PLACE = { radiusM: 250, minimum: 3 };
+const MAX_PLACES = 12;
 
 /** Returns the note above the list of places. */
 function placesNote(count, { first, last }) {
@@ -693,7 +703,8 @@ function placesNote(count, { first, last }) {
   const far = `more than ${NEAR_LANE_M} meters (about 160 feet) from a mapped bike lane or trail`;
   if (!count) return `No places in ${city.name} had ${found} and mostly ${far}.`;
   return `${count} ${count === 1 ? 'place' : 'places'} in ${city.name} had ${found}. In each place, most of those crashes were ${far}. ` +
-    'The list is in order of the number of crashes. Choose a place to see it on the map.';
+    (count > MAX_PLACES ? `Only ${MAX_PLACES} are listed, starting with the most crashes. ` : 'The list is in order of the number of crashes. ') +
+    'Choose a place to see it on the map.';
 }
 
 /** Lists places with several bicycle crashes. Choosing one shows it on the map, and choosing it again clears it. */
@@ -730,7 +741,7 @@ function showPlaces(crashes, hasLaneNear, map) {
     map.getContainer().scrollIntoView({ block: 'nearest' });
   };
 
-  list.replaceChildren(...places.map(place => {
+  list.replaceChildren(...places.slice(0, MAX_PLACES).map(place => {
     const button = document.createElement('button');
     button.type = 'button';
     button.setAttribute('aria-pressed', 'false');

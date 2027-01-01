@@ -10,3 +10,6 @@
 @media (max-width: 640px), (pointer: coarse) {
   .page-link { min-height: 44px; }
 }
+
+.is-city-pending [data-needs] { display: none !important; }
+.brand-city { color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap; }

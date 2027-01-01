@@ -23,8 +23,8 @@
         <span class="brand-tagline">About the data</span>
       </div>
       <nav class="method-nav" aria-label="Site">
-        <a href="./" class="page-link">Map</a>
-        <a href="dashboard.html" class="page-link">Dashboard</a>
+        <a href="./" class="page-link" data-keep-city>Map</a>
+        <a href="dashboard.html" class="page-link" data-keep-city>Dashboard</a>
       </nav>
     </div>
   </header>
@@ -34,7 +34,7 @@
     <p class="method-lead">Every crash number on this site comes from Missouri State Highway Patrol records, which collect crash reports from police across the state. This page explains how the numbers are counted and what they leave out.</p>
 
     <dl class="method-facts" aria-label="Current data">
-      <div><dt>Joplin crashes</dt><dd id="fact-crashes">Loading…</dd></div>
+      <div><dt><span data-city="name">Joplin</span> crashes</dt><dd id="fact-crashes">Loading…</dd></div>
       <div><dt>Crash dates</dt><dd id="fact-dates">Loading…</dd></div>
       <div><dt>By county</dt><dd id="fact-counties">Loading…</dd></div>
       <div><dt>Without a map location</dt><dd id="fact-unplaced">Loading…</dd></div>
@@ -44,7 +44,7 @@
 
     <h2>What the numbers leave out</h2>
     <ul>
-      <li><strong>Recent crashes without injuries.</strong> The state’s records show very few Joplin pedestrian or bicycle crashes with only property damage in recent years. The latest is from <span id="fact-last-damage">Loading…</span>. Some may be missing, so recent crash totals may be too low. We don’t know why. Missouri began using a <a href="https://www.machs.mo.gov/MSHPWeb/PatrolDivisions/PRD/documents/MUCR_Manual%2001-01-24.pdf">new crash report form</a> in January 2024, but Joplin’s latest one is from before that. The charts by year and month, the outcomes chart, and the Risk &amp; Equity map leave these crashes out. Every other figure includes them.</li>
+      <li><strong>Recent crashes without injuries.</strong> The state’s records show very few <span data-city="name">Joplin</span> pedestrian or bicycle crashes with only property damage in recent years. The latest is from <span id="fact-last-damage">Loading…</span>. Some may be missing, so recent crash totals may be too low. We don’t know why. Missouri began using a <a href="https://www.machs.mo.gov/MSHPWeb/PatrolDivisions/PRD/documents/MUCR_Manual%2001-01-24.pdf">new crash report form</a> in January 2024, but <span data-city="name">Joplin</span>’s latest one is from before that. The charts by year and month, the outcomes chart, and the Risk &amp; Equity map leave these crashes out. Every other figure includes them.</li>
       <li><strong>Crashes nobody reported.</strong> The records only include crashes that police wrote up. Near misses never appear, and neither do injuries that weren’t reported to police.</li>
       <li><strong>Some minor crashes.</strong> Missouri officers must file a report when someone is hurt or killed, or when one person’s property damage reaches about $500 (<a href="https://revisor.mo.gov/main/OneSection.aspx?section=43.250">state law 43.250</a>). Smaller crashes may never be reported to the state.</li>
       <li><strong>How many people walk or bike.</strong> No count of walking or biking is included, so the numbers show where crashes happened, not how risky a street is for each person who uses it.</li>
@@ -55,8 +55,8 @@
     <dl class="method-terms">
       <dt>Pedestrian or bicycle crash</dt>
       <dd>A crash the state files under “Pedestrian” or “Pedalcycle”, its word for a bicycle or anything else with pedals. A crash filed under another type isn’t included, even if someone walking or biking was also involved.</dd>
-      <dt>In Joplin</dt>
-      <dd>The crash record names Joplin as the city, in Jasper County or Newton County. The crash layer on the map also shows the rest of Jasper County.</dd>
+      <dt>In <span data-city="name">Joplin</span></dt>
+      <dd>The crash record names <span data-city="name">Joplin</span> as the city, in <span data-city="anyCounty">Jasper County or Newton County</span>. The crash layer on the map also shows the rest of <span data-city="county">Jasper County</span>.</dd>
       <dt>Fatal</dt>
       <dd>At least one person died within 30 days because of the crash (<a href="https://www.mshp.dps.mo.gov/MSHPWeb/SAC/crash_data_960grid.html">state definition</a>). “People killed” counts people, so it can be higher than the number of fatal crashes.</dd>
       <dt>Injury</dt>
@@ -70,15 +70,15 @@
     <h2>How specific figures are worked out</h2>
     <dl class="method-terms">
       <dt>Places with several bicycle crashes</dt>
-      <dd>We look for three or more Joplin bicycle crashes within 250 meters (about 820 feet) of a crash in the middle, and count each crash in one place only. We leave a place out if half or more of its crashes were within 50 meters (about 160 feet) of a lane or trail in the city’s 2024 inventory. Those distances are our choice, and some lanes may be newer than the crashes. In December 2026, Joplin’s bicycle crashes formed about as many groups as random picks from all its pedestrian and bicycle crash locations. The groups are small, and we don’t know how many people ride there, so use the list to decide where to look, not to rank danger.</dd>
+      <dd>We look for three or more <span data-city="name">Joplin</span> bicycle crashes within 250 meters (about 820 feet) of a crash in the middle, and count each crash in one place only. We leave a place out if half or more of its crashes were within 50 meters (about 160 feet) of a lane or trail in the city’s <span data-city="laneEdition">2024 inventory</span>. <span data-city="laneNote">It lists lanes and trails that the city has mapped.</span> Those distances are our choice, and some lanes may be newer than the crashes. In <span data-city="placesChecked">December 2026</span>, <span data-city="name">Joplin</span>’s bicycle crashes formed about as many groups as random picks from all its pedestrian and bicycle crash locations. The groups are small, and we don’t know how many people ride there, so use the list to decide where to look, not to rank danger. The dashboard lists up to 12 places, starting with the most crashes.</dd>
       <dt>Crashes near schools</dt>
-      <dd>Joplin pedestrian and bicycle crashes within a quarter mile of a public school, in a straight line. A crash near two schools counts for both. It doesn’t mean that students were involved. The map’s 1-mile circles around schools are different: they show a walking area and aren’t used for counting.</dd>
+      <dd><span data-city="name">Joplin</span> pedestrian and bicycle crashes within a quarter mile of a public school, in a straight line. A crash near two schools counts for both. Offices of online schools are left out. It doesn’t mean that students were involved. The map’s 1-mile circles around schools are different: they show a walking area and aren’t used for counting.</dd>
       <dt>Top locations</dt>
       <dd>The map is divided into squares about 30 meters (100 feet) wide, and crashes in the same square are counted together. One intersection can fall across two squares.</dd>
       <dt>Top corridors</dt>
       <dd>Crashes counted by the street named in the report. Longer streets tend to have more. This list includes crashes without a map location.</dd>
       <dt>Contributing factors</dt>
-      <dd>The share of crashes where the record says yes, out of those that say yes or no. Records marked “unknown” are left out. Joplin crashes with alcohol marked unknown: <span id="fact-unknown">Loading…</span>. The alcohol and drug figures come from the state’s driver fields. The state records people walking separately, and this site doesn’t show that. Phone use and texting are never marked “unknown”, so they may be undercounted.</dd>
+      <dd>The share of crashes where the record says yes, out of those that say yes or no. Records marked “unknown” are left out. <span data-city="name">Joplin</span> crashes with alcohol marked unknown: <span id="fact-unknown">Loading…</span>. The alcohol and drug figures come from the state’s driver fields. The state records people walking separately, and this site doesn’t show that. Phone use and texting are never marked “unknown”, so they may be undercounted.</dd>
     </dl>
 
     <h2>Where the data comes from</h2>
@@ -86,16 +86,16 @@
       <thead><tr><th scope="col">Data</th><th scope="col">Source</th><th scope="col">Updated</th></tr></thead>
       <tbody>
         <tr><td>Crashes</td><td data-label="Source"><a href="https://www.mshp.dps.missouri.gov/TR15Map/Search">Missouri State Highway Patrol crash map</a></td><td data-label="Updated">Twice a week</td></tr>
-        <tr><td>Bike lanes and trails</td><td data-label="Source"><a href="https://www.joplingis.org">City of Joplin mapping department (GIS)</a>, 2024 inventory</td><td data-label="Updated">Checked twice a week</td></tr>
+        <tr><td>Bike lanes and trails</td><td data-label="Source"><a href="https://www.joplingis.org/" data-lane-link data-city="laneSource">City of Joplin GIS</a>, <span data-city="laneEdition">2024 inventory</span></td><td data-label="Updated">Checked twice a week</td></tr>
         <tr><td>Public schools</td><td data-label="Source"><a href="https://nces.ed.gov">National Center for Education Statistics</a>, 2023–24</td><td data-label="Updated">Checked twice a week</td></tr>
-        <tr><td>JATSO reports and route suggestions</td><td data-label="Source">Joplin Area Transportation Study Organization (JATSO), the regional transportation planning agency</td><td data-label="Updated">Live</td></tr>
-        <tr><td>Community reports</td><td data-label="Source">People using this site’s map</td><td data-label="Updated">After review</td></tr>
+        <tr data-needs="communityInput"><td>JATSO reports and route suggestions</td><td data-label="Source">Joplin Area Transportation Study Organization (JATSO), the regional transportation planning agency</td><td data-label="Updated">Live</td></tr>
+        <tr data-needs="communityReports"><td>Community reports</td><td data-label="Source">People using this site’s map</td><td data-label="Updated">After review</td></tr>
       </tbody>
     </table>
-    <p>JATSO and community reports are opinions and experiences that people sent in. They aren’t crash records, and the crash numbers don’t include them.</p>
+    <p data-needs="communityReports">JATSO and community reports are opinions and experiences that people sent in. They aren’t crash records, and the crash numbers don’t include them.</p>
 
     <h2>Check it yourself</h2>
-    <p>You can download <a href="data/joplin/crashes.geojson">the crash data this site uses</a> or read <a href="https://github.com/jasonarends/bike-walk-joplin-map">the code</a>. If a number looks wrong, <a href="https://www.bikewalkjoplin.org/contact">contact Bike Walk Joplin</a>. If you use GitHub, you can also <a href="https://github.com/jasonarends/bike-walk-joplin-map/issues">open an issue</a>.</p>
+    <p>You can download <a href="data/joplin/crashes.geojson" data-crash-file>the crash data this site uses</a> or read <a href="https://github.com/jasonarends/bike-walk-joplin-map">the code</a>. If a number looks wrong, <a href="https://www.bikewalkjoplin.org/contact">contact Bike Walk Joplin</a>. If you use GitHub, you can also <a href="https://github.com/jasonarends/bike-walk-joplin-map/issues">open an issue</a>.</p>
   </main>
 
   <noscript><p class="method-noscript">Turn on JavaScript to see the current numbers. The rest of this page works without it.</p></noscript>

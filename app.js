@@ -32,7 +32,7 @@ function initMap() {
   }
 
   loadAllLayers();
-  loadBwjReports();
+  if (city.communityReports) loadBwjReports();
 }
 
 /** Returns true if the drawing library loaded. */
@@ -98,10 +98,10 @@ function escapeHtml(s) {
 
 function makePopup(typeLabel, typeClass, body, badges = []) {
   const b = badges.filter(Boolean).map(x => `<span class="popup-badge">${escapeHtml(x)}</span>`).join('');
-  const safeBody = body ? escapeHtml(body) : 'No description provided.';
+  const comment = body === undefined ? '' : `<div class="popup-comment">${body ? escapeHtml(body) : 'No description provided.'}</div>`;
   return `<div class="popup-inner">
     <div class="popup-type ${typeClass}">${escapeHtml(typeLabel)}</div>
-    <div class="popup-comment">${safeBody}</div>
+    ${comment}
     ${b ? `<div class="popup-meta">${b}</div>` : ''}
   </div>`;
 }
@@ -119,11 +119,14 @@ function trackLayer(key, label, loader) {
 }
 
 async function loadAllLayers() {
-  await Promise.race([
-    trackLayer('points', 'JATSO reports', loadJatsoPoints),
-    trackLayer('lines', 'JATSO routes', loadJatsoLines),
-    trackLayer('infra', 'city bike lanes', loadCityBikeLanes),
-  ]);
+  const loads = [trackLayer('infra', 'city bike lanes', loadCityBikeLanes)];
+  if (city.communityInput) {
+    loads.push(
+      trackLayer('points', 'JATSO reports', loadJatsoPoints),
+      trackLayer('lines', 'JATSO routes', loadJatsoLines),
+    );
+  }
+  await Promise.race(loads);
   hideLoading();
 }
 
@@ -180,7 +183,7 @@ async function loadCityBikeLanes() {
     const { name, kind, details } = f.properties;
     const { title, badge, style } = LANE_KINDS[kind];
     L.polyline(geoJsonCoordsToLatLng(f.geometry), { ...style, weight: 4, opacity: 0.9 })
-      .bindPopup(makePopup(title, 'type-infra', name ?? 'Unnamed', [badge, ...details]), { maxWidth: 280 })
+      .bindPopup(makePopup(title, 'type-infra', name ?? undefined, [badge, ...details]), { maxWidth: 280 })
       .addTo(group);
   });
   showLayer('infra', group);
@@ -816,11 +819,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     showMapUnavailable();
     return;
   }
+  City.show(city);
+  if (!city.communityReports) document.getElementById('toggle-crashes').checked = true;
   initMap();
   initLayerToggles();
   if (isLayerWanted('schools')) loadSchools();
   if (isLayerWanted('crashes')) loadCrashes();
-  if (canDraw()) {
+  if (canDraw() && city.communityReports) {
     initDrawToolbar();
     initMetaPanel();
     initMobileReport();
