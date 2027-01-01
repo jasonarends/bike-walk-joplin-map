@@ -37,5 +37,9 @@
   "communityInput": {
     "points": "https://services6.arcgis.com/6TZ2wV0tqNiq5bdQ/arcgis/rest/services/BikePedInput_Jatso/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson",
     "lines": "https://services6.arcgis.com/6TZ2wV0tqNiq5bdQ/arcgis/rest/services/BikePedInput_Line/FeatureServer/0/query?where=1%3D1&outFields=*&f=geojson"
-  }
+  },
+  "laneSource": {"name": "City of Joplin GIS", "url": "https://www.joplingis.org/", "edition": "2024 inventory", "note": "It lists lanes and trails that the city has mapped."},
+  "propertyDamageDrop": {"asOf": "December 2026", "in2023": 2156, "in2024": 431},
+  "placesChecked": "December 2026",
+  "communityReports": true
 }

@@ -8,10 +8,11 @@ function shareOf(count, total) {
 
 async function showFacts() {
   const city = await City.load();
+  City.show(city);
   const { features, metadata } = await City.loadData(city, 'crashes');
   const { city: crashes } = CrashStats.scopes(features, city);
   const dates = crashes.map(f => f.properties.date).sort();
-  const counties = CrashStats.countBy(crashes, 'county').map(([county, count]) => `${count} ${county}`);
+  const counties = CrashStats.countBy(crashes, 'county').map(([county, count]) => `${count.toLocaleString()} ${county}`);
   const unknown = crashes.filter(f => f.properties.driverAlcohol === 'unknown').length;
   const lastDamage = crashes.filter(f => !CrashStats.isInjuryOrFatal(f)).map(f => f.properties.date).sort().at(-1);
 

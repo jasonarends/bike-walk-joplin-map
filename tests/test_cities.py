@@ -10,6 +10,7 @@ from adapters import ADAPTERS
 CITY = {
     "id": "town", "name": "Town", "state": "MO", "counties": ["Boone"], "comparisonCounty": "Boone",
     "center": [1.0, 1.0], "bounds": {"south": 0, "west": 0, "north": 2, "east": 2}, "sources": {"crashes": {"wholeCounties": ["BOONE"]}},
+    "laneSource": {"name": "Town GIS"}, "propertyDamageDrop": {"in2023": 2}, "placesChecked": "May 2027",
 }
 
 
@@ -35,6 +36,7 @@ def test_city_files_cannot_point_at_private_addresses(url):
 
 @pytest.mark.parametrize("change, message", [
     ({"center": None}, "needs: center"),
+    ({"laneSource": None}, "needs: laneSource"),
     ({"id": "other"}, "Make it match"),
     ({"comparisonCounty": "Cole"}, "add comparisonCounty"),
     ({"center": [5, 5]}, "outside bounds"),

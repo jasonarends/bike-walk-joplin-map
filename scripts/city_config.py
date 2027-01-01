@@ -7,7 +7,10 @@ import re
 from pathlib import Path
 
 CITIES_DIR = Path(__file__).resolve().parent.parent / "cities"
-REQUIRED = ("id", "name", "state", "counties", "comparisonCounty", "center", "bounds", "sources")
+REQUIRED = (
+    "id", "name", "state", "counties", "comparisonCounty", "center", "bounds", "sources",
+    "laneSource", "propertyDamageDrop", "placesChecked",
+)
 
 LOCAL_SUFFIXES = "local|localhost|internal|lan|home|arpa|test"
 PUBLIC_URL = re.compile(rf"https://(?:[a-z0-9-]+\.)+(?!(?:{LOCAL_SUFFIXES})/)[a-z]{{2,}}/", re.IGNORECASE)

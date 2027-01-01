@@ -1,0 +1,56 @@
+{
+  "id": "springfield",
+  "name": "Springfield",
+  "state": "MO",
+  "counties": [
+    "Greene"
+  ],
+  "comparisonCounty": "Greene",
+  "center": [
+    37.209,
+    -93.2923
+  ],
+  "bounds": {
+    "south": 37.05,
+    "west": -93.5,
+    "north": 37.35,
+    "east": -93.1
+  },
+  "sources": {
+    "crashes": {
+      "adapter": "missouri_crashes",
+      "city": "SPRINGFIELD",
+      "wholeCounties": [
+        "GREENE"
+      ]
+    },
+    "bike_lanes": {
+      "adapter": "arcgis_lanes",
+      "layers": [
+        {
+          "url": "https://services1.arcgis.com/aOss8CrQf3pARS5q/arcgis/rest/services/On_Street_Bike_Routes/FeatureServer/36/query",
+          "where": "TYPE = 'Bike Lane'",
+          "kind": "street",
+          "details": {}
+        },
+        {
+          "url": "https://services1.arcgis.com/aOss8CrQf3pARS5q/arcgis/rest/services/Greenway_Trails/FeatureServer/2/query",
+          "where": "STATUS = 'Open'",
+          "kind": "trail",
+          "nameField": "NAME",
+          "details": {
+            "WIDTH": "{} feet wide",
+            "CON_YR": "Built in {}"
+          }
+        }
+      ]
+    },
+    "schools": {
+      "adapter": "nces_schools",
+      "city": "SPRINGFIELD"
+    }
+  },
+  "laneSource": {"name": "City of Springfield GIS", "url": "https://services1.arcgis.com/aOss8CrQf3pARS5q/arcgis/rest/services/On_Street_Bike_Routes/FeatureServer", "edition": "2026 inventory", "note": "It includes marked bike lanes and open greenway trails. Signed bike routes and streets with shared-lane markings aren’t counted as lanes."},
+  "propertyDamageDrop": {"asOf": "January 2027", "in2023": 3421, "in2024": 978},
+  "placesChecked": "January 2027"
+}

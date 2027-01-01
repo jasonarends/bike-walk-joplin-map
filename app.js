@@ -32,7 +32,7 @@ function initMap() {
   }
 
   loadAllLayers();
-  loadBwjReports();
+  if (city.communityReports) loadBwjReports();
 }
 
 /** Returns true if the drawing library loaded. */
@@ -119,11 +119,14 @@ function trackLayer(key, label, loader) {
 }
 
 async function loadAllLayers() {
-  await Promise.race([
-    trackLayer('points', 'JATSO reports', loadJatsoPoints),
-    trackLayer('lines', 'JATSO routes', loadJatsoLines),
-    trackLayer('infra', 'city bike lanes', loadCityBikeLanes),
-  ]);
+  const loads = [trackLayer('infra', 'city bike lanes', loadCityBikeLanes)];
+  if (city.communityInput) {
+    loads.push(
+      trackLayer('points', 'JATSO reports', loadJatsoPoints),
+      trackLayer('lines', 'JATSO routes', loadJatsoLines),
+    );
+  }
+  await Promise.race(loads);
   hideLoading();
 }
 
@@ -816,11 +819,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     showMapUnavailable();
     return;
   }
+  City.show(city);
+  if (!city.communityReports) document.getElementById('toggle-crashes').checked = true;
   initMap();
   initLayerToggles();
   if (isLayerWanted('schools')) loadSchools();
   if (isLayerWanted('crashes')) loadCrashes();
-  if (canDraw()) {
+  if (canDraw() && city.communityReports) {
     initDrawToolbar();
     initMetaPanel();
     initMobileReport();

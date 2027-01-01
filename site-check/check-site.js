@@ -1,4 +1,5 @@
 const { chromium } = require('playwright-core');
+const City = require('../city.js');
 
 const LIVE_URL = 'https://jasonarends.github.io/bike-walk-joplin-map/';
 const DEFAULT_WAIT_MS = 30000;
@@ -6,6 +7,9 @@ const MAX_DATA_AGE_DAYS = 10;
 const MAX_PROBLEM_CHARS = 500;
 const MAX_PROBLEMS = 50;
 const DATA_FILES = ['crashes', 'bike_lanes', 'schools'];
+const LAYER_LABELS = {
+  points: 'JATSO reports', lines: 'route suggestions', infra: 'bike facilities', schools: 'schools', crashes: 'crashes',
+};
 const TABS = ['overview', 'when', 'where', 'who', 'risk'];
 
 /** Returns text as one short line without control characters. */
@@ -47,7 +51,15 @@ function areBasemapsDrawn(count) {
     && window.basemaps.every(map => map.loaded() && map.queryRenderedFeatures().length > 0);
 }
 
-async function openPage(browser, name, { prepare, waitMs }) {
+/** Returns the address of a page that shows this city. */
+function pageUrl(siteUrl, file, city) {
+  const url = new URL(file, siteUrl);
+  if (city.id !== City.IDS[0]) url.searchParams.set('city', city.id);
+  return url.href;
+}
+
+async function openPage(browser, pageName, { city, prepare, waitMs }) {
+  const name = city.id === City.IDS[0] ? pageName : `${city.name} ${pageName}`;
   const page = await browser.newPage({ viewport: { width: 1300, height: 900 } });
   page.setDefaultTimeout(waitMs);
   const problems = [];
@@ -74,24 +86,26 @@ async function openPage(browser, name, { prepare, waitMs }) {
 async function checkMap(browser, siteUrl, options) {
   const { page, problems, report, expect } = await openPage(browser, 'Map', options);
   try {
-    await page.goto(siteUrl);
+    await page.goto(pageUrl(siteUrl, './', options.city));
     await expect('the loading screen stays up', () => {
       const loading = document.getElementById('map-loading');
       return !loading || !loading.checkVisibility({ opacityProperty: true });
     });
     await expect('the crash layer isn’t offered', () => document.getElementById('crashes-layer-item').checkVisibility());
-    await page.evaluate(() => ['toggle-schools', 'toggle-crashes'].forEach(id => document.getElementById(id).click()));
-    const layers = {
-      points: 'JATSO reports', lines: 'route suggestions', infra: 'bike facilities',
-      schools: 'schools', crashes: 'crashes',
-    };
-    await Promise.all(Object.entries(layers).map(([key, label]) => expect(
+    await page.evaluate(() => ['toggle-schools', 'toggle-crashes'].forEach(id => {
+      const toggle = document.getElementById(id);
+      if (!toggle.checked) toggle.click();
+    }));
+    const layers = Object.entries(LAYER_LABELS).filter(([key]) => options.city.communityInput || !['points', 'lines'].includes(key));
+    await Promise.all(layers.map(([key, label]) => expect(
       `the ${label} layer is missing or empty`,
       layer => layerGroups[layer]?.getLayers().length > 0 && map.hasLayer(layerGroups[layer]),
       key,
     )));
-    await expect('the community reports layer is missing', () => layerState.bwj === 'ready' && map.hasLayer(layerGroups.bwj));
-    await expect('the report button is hidden', () => document.getElementById('add-btn').checkVisibility());
+    if (options.city.communityReports) {
+      await expect('the community reports layer is missing', () => layerState.bwj === 'ready' && map.hasLayer(layerGroups.bwj));
+      await expect('the report button is hidden', () => document.getElementById('add-btn').checkVisibility());
+    }
     await expect('the street map didn’t draw', areBasemapsDrawn, 1);
   } catch (error) {
     report(`the check stopped: ${error.message.split('\n')[0]}`);
@@ -104,7 +118,7 @@ async function checkMap(browser, siteUrl, options) {
 async function checkDashboard(browser, siteUrl, options) {
   const { page, problems, report, expect } = await openPage(browser, 'Dashboard', options);
   try {
-    await page.goto(new URL('dashboard.html', siteUrl).href);
+    await page.goto(pageUrl(siteUrl, 'dashboard.html', options.city));
     await expect('the crash total is missing', () => /^[1-9]/.test(document.getElementById('stat-total').textContent));
     for (const tab of TABS) await page.click(`[data-tab="${tab}"]`);
     await expect('the list of places is missing', () => document.querySelectorAll('#places-list button').length > 0
@@ -130,7 +144,7 @@ async function checkDashboard(browser, siteUrl, options) {
 async function checkMethodology(browser, siteUrl, options) {
   const { page, problems, report, expect } = await openPage(browser, 'About the data', options);
   try {
-    await page.goto(new URL('methodology.html', siteUrl).href);
+    await page.goto(pageUrl(siteUrl, 'methodology.html', options.city));
     await expect('the current numbers are missing', () => [...document.querySelectorAll('[id^="fact-"]')]
       .every(el => /\d/.test(el.textContent) && !/Invalid|NaN|undefined/.test(el.textContent)));
   } catch (error) {
@@ -141,9 +155,9 @@ async function checkMethodology(browser, siteUrl, options) {
   return problems;
 }
 
-async function checkDataAge(siteUrl, { now, waitMs }) {
+async function checkDataAge(siteUrl, { city, now, waitMs }) {
   const problems = await Promise.all(DATA_FILES.map(async name => {
-    const file = `data/joplin/${name}.geojson`;
+    const file = `data/${city.id}/${name}.geojson`;
     try {
       const response = await fetch(new URL(file, siteUrl), { signal: AbortSignal.timeout(waitMs) });
       if (!response.ok) return `Data: HTTP ${response.status} from ${file}`;
@@ -161,17 +175,22 @@ async function checkDataAge(siteUrl, { now, waitMs }) {
 }
 
 /**
- * Checks every page and the age of the data. Returns a list of problems, empty when the site works.
+ * Checks every page and the age of the data for each city. Returns a list of problems, empty when the site works.
  * prepare runs on each page before it loads.
  */
-async function checkSite(browser, siteUrl, { prepare = async () => {}, now = Date.now(), waitMs = DEFAULT_WAIT_MS } = {}) {
-  const options = { prepare, now, waitMs };
-  const results = await Promise.all([
-    checkMap(browser, siteUrl, options),
-    checkDashboard(browser, siteUrl, options),
-    checkMethodology(browser, siteUrl, options),
-    checkDataAge(siteUrl, options),
-  ]);
+async function checkSite(browser, siteUrl, {
+  cityIds = City.IDS, prepare = async () => {}, now = Date.now(), waitMs = DEFAULT_WAIT_MS,
+} = {}) {
+  const results = [];
+  for (const id of cityIds) {
+    const options = { city: require(`../cities/${id}.json`), prepare, now, waitMs };
+    results.push(...await Promise.all([
+      checkMap(browser, siteUrl, options),
+      checkDashboard(browser, siteUrl, options),
+      checkMethodology(browser, siteUrl, options),
+      checkDataAge(siteUrl, options),
+    ]));
+  }
   return [...new Set(results.flat().map(toLine))].slice(0, MAX_PROBLEMS);
 }
 

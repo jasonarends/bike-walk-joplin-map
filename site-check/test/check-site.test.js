@@ -37,7 +37,7 @@ const block = pattern => page => page.route(pattern, route => route.abort('faile
 const answer = (pattern, response) => page => page.route(pattern, route => route.fulfill(response));
 
 async function assertProblems(prepare, ...expected) {
-  const problems = (await checkSite(browser, siteUrl, { prepare, waitMs: 6000 })).join('\n');
+  const problems = (await checkSite(browser, siteUrl, { cityIds: ['joplin'], prepare, waitMs: 6000 })).join('\n');
   for (const pattern of expected) assert.match(problems, pattern);
 }
 
@@ -57,7 +57,7 @@ test('notices an outage of the reports service', () => assertProblems(
 
 test('accepts a map without approved reports', async () => {
   const prepare = answer('**/*.workers.dev/**', { json: { reports: [], pending: 0 }, headers: { 'Access-Control-Allow-Origin': '*' } });
-  const problems = await checkSite(browser, siteUrl, { prepare });
+  const problems = await checkSite(browser, siteUrl, { cityIds: ['joplin'], prepare });
   assert.deepEqual(problems.filter(problem => problem.includes('report')), []);
 });
 
@@ -70,7 +70,7 @@ test('notices a hidden crash layer', () => assertProblems(
 
 test('keeps each problem on one line without control characters', async () => {
   const prepare = page => page.addInitScript(() => setTimeout(() => { throw new Error('a\0b\n::warning::x'); }));
-  const problems = await checkSite(browser, siteUrl, { prepare });
+  const problems = await checkSite(browser, siteUrl, { cityIds: ['joplin'], prepare });
   assert.ok(problems.includes('Map: script error: a b ::warning::x'), problems.join('\n'));
 });
 
@@ -236,8 +236,57 @@ test('marks a failed crash layer, and retries it', async () => {
 });
 
 test('notices old data', async () => {
-  const all = await checkSite(browser, siteUrl, { now: Date.now() + 40 * DAY_MS });
+  const all = await checkSite(browser, siteUrl, { cityIds: ['joplin'], now: Date.now() + 40 * DAY_MS });
   const problems = all.filter(problem => problem.startsWith('Data:'));
   assert.equal(problems.length, 3);
   assert.match(problems[0], /crashes\.geojson is \d+ days old/);
+});
+
+test('notices missing crash data in a city other than Joplin', async () => {
+  const prepare = answer('**/data/springfield/crashes.geojson', { status: 404, body: '' });
+  const problems = (await checkSite(browser, siteUrl, { cityIds: ['springfield'], prepare, waitMs: 6000 })).join('\n');
+  assert.match(problems, /Springfield Map: the crashes layer is missing/);
+  assert.match(problems, /Springfield Dashboard: the crash total is missing/);
+});
+
+const READY = {
+  './': () => layerState.crashes === 'ready' && layerState.infra === 'ready',
+  'dashboard.html': () => /^[1-9]/.test(document.getElementById('stat-total').textContent),
+  'methodology.html': () => /\d/.test(document.getElementById('fact-crashes').textContent),
+};
+
+for (const [file, isReady] of Object.entries(READY)) {
+  test(`${file} says nothing about Joplin when it shows Springfield`, async () => {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(15000);
+    const requests = [];
+    page.on('request', request => requests.push(request.url()));
+    await page.goto(new URL(`${file}?city=springfield`, siteUrl).href);
+    await page.waitForFunction(isReady);
+    if (file === 'dashboard.html') {
+      await page.click('[data-tab="risk"]');
+      await page.waitForFunction(() => document.querySelectorAll('#places-list button').length === 12);
+    }
+    const text = await page.evaluate(() => {
+      document.getElementById('how-modal')?.remove();
+      document.getElementById('meta-panel')?.remove();
+      document.querySelectorAll('script, style, noscript').forEach(el => el.remove());
+      return document.body.textContent.replaceAll('Bike Walk Joplin', '');
+    });
+    assert.doesNotMatch(text, /Joplin|Jasper|Newton|JATSO/);
+    assert.match(await page.title(), /Springfield/);
+    assert.deepEqual(requests.filter(url => /joplin|workers\.dev|BikePedInput/.test(url)), []);
+    const links = await page.locator('[data-keep-city]').evaluateAll(all => all.map(link => link.search));
+    assert.ok(links.length > 0 && links.every(search => search === '?city=springfield'), links.join());
+    await page.close();
+  });
+}
+
+test('reports can’t be added to a city that doesn’t take them', async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.setDefaultTimeout(15000);
+  await page.goto(new URL('?city=springfield', siteUrl).href);
+  await page.waitForFunction(() => layerState.infra === 'ready');
+  for (const id of ['add-btn', 'gps-report-btn', 'about-btn', 'stat-bwj']) assert.equal(await page.locator(`#${id}`).isVisible(), false);
+  await page.close();
 });

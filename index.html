@@ -28,9 +28,9 @@
         <span class="brand-tagline">Community Safety Map</span>
       </div>
       <nav class="header-nav" aria-label="Site">
-        <a href="dashboard.html" class="page-link">Crash dashboard</a>
+        <a href="dashboard.html" class="page-link" data-keep-city>Crash dashboard</a>
         <a href="https://bikewalkjoplin.org" target="_blank" rel="noopener" class="nav-link">About BWJ</a>
-        <button class="nav-link" id="about-btn">How It Works</button>
+        <button class="nav-link" id="about-btn" data-needs="communityReports">How It Works</button>
       </nav>
     </div>
   </header>
@@ -38,31 +38,31 @@
   <!-- Stats Bar -->
   <div id="stats-bar">
     <div class="stats-inner">
-      <div class="stat-item" id="stat-jatso">
+      <div class="stat-item" id="stat-jatso" data-needs="communityInput">
         <span class="stat-dot" style="background:#8b6fb3"></span>
         <span class="stat-value">Loading…</span>
         <span class="stat-label">JATSO reports</span>
       </div>
-      <div class="stat-divider"></div>
-      <div class="stat-item" id="stat-routes">
+      <div class="stat-divider" data-needs="communityInput"></div>
+      <div class="stat-item" id="stat-routes" data-needs="communityInput">
         <span class="stat-dot" style="background:#7c5cbf"></span>
         <span class="stat-value">Loading…</span>
         <span class="stat-label">route suggestions</span>
       </div>
-      <div class="stat-divider"></div>
+      <div class="stat-divider" data-needs="communityInput"></div>
       <div class="stat-item" id="stat-infra">
         <span class="stat-dot" style="background:#1cc760"></span>
         <span class="stat-value">Loading…</span>
         <span class="stat-label">bike facilities</span>
       </div>
-      <div class="stat-divider"></div>
-      <div class="stat-item" id="stat-bwj">
+      <div class="stat-divider" data-needs="communityReports"></div>
+      <div class="stat-item" id="stat-bwj" data-needs="communityReports">
         <span class="stat-dot" style="background:#f5a623"></span>
         <span class="stat-value">Loading…</span>
         <span class="stat-label">community reports</span>
       </div>
-      <div class="stat-divider"></div>
-      <div class="stat-item" id="stat-live">
+      <div class="stat-divider" data-needs="communityInput"></div>
+      <div class="stat-item" id="stat-live" data-needs="communityInput">
         <span class="stat-live-indicator"></span>
         <span class="stat-label">Connecting to JATSO…</span>
       </div>
@@ -110,8 +110,8 @@
       </button>
     </div>
 
-    <div class="layer-section-label">JATSO Official</div>
-    <div class="layer-list">
+    <div class="layer-section-label" data-needs="communityInput">JATSO Official</div>
+    <div class="layer-list" data-needs="communityInput">
       <div class="layer-item">
         <div class="layer-info">
           <span class="layer-swatch" style="background:#8b6fb3"></span>
@@ -126,17 +126,10 @@
         </div>
         <label class="toggle-switch"><input type="checkbox" autocomplete="off" id="toggle-lines" checked><span class="toggle-slider"></span></label>
       </div>
-      <div class="layer-item">
-        <div class="layer-info">
-          <span class="layer-swatch" style="background:#0d9488;border-radius:2px"></span>
-          <div><span class="layer-name">Bike Lanes &amp; Trails</span><span class="layer-desc">City of Joplin GIS · 2024</span></div>
-        </div>
-        <label class="toggle-switch"><input type="checkbox" autocomplete="off" id="toggle-infra" checked><span class="toggle-slider"></span></label>
-      </div>
     </div>
 
-    <div class="layer-section-label">BWJ Community</div>
-    <div class="layer-list">
+    <div class="layer-section-label" data-needs="communityReports">BWJ Community</div>
+    <div class="layer-list" data-needs="communityReports">
       <div class="layer-item">
         <div class="layer-info">
           <span class="layer-swatch" style="background:#f5a623"></span>
@@ -150,6 +143,13 @@
     <div class="layer-list">
       <div class="layer-item">
         <div class="layer-info">
+          <span class="layer-swatch" style="background:#0d9488;border-radius:2px"></span>
+          <div><span class="layer-name">Bike Lanes &amp; Trails</span><span class="layer-desc"><span data-city="laneSource">City of Joplin GIS</span> · <span data-city="laneEdition">2024 inventory</span></span></div>
+        </div>
+        <label class="toggle-switch"><input type="checkbox" autocomplete="off" id="toggle-infra" checked><span class="toggle-slider"></span></label>
+      </div>
+      <div class="layer-item">
+        <div class="layer-info">
           <span class="layer-swatch" style="background:#3b82f6"></span>
           <div><span class="layer-name">Schools</span><span class="layer-desc">+ 1-mile walk zone</span></div>
         </div>
@@ -158,7 +158,7 @@
       <div class="layer-item" id="crashes-layer-item">
         <div class="layer-info">
           <span class="layer-swatch" style="background:#e8453c"></span>
-          <div><span class="layer-name">Crash Hotspots</span><span class="layer-desc" id="crashes-layer-desc">Pedestrian and bicycle crashes, Jasper County and Joplin</span><a class="layer-link" href="methodology.html" target="_blank" rel="noopener" aria-label="About the crash data, opens in a new tab">About the crash data ↗</a></div>
+          <div><span class="layer-name">Crash Hotspots</span><span class="layer-desc" id="crashes-layer-desc">Pedestrian and bicycle crashes, <span data-city="county">Jasper County</span> and <span data-city="name">Joplin</span></span><a class="layer-link" data-keep-city href="methodology.html" target="_blank" rel="noopener" aria-label="About the crash data, opens in a new tab">About the crash data ↗</a></div>
         </div>
         <label class="toggle-switch"><input type="checkbox" autocomplete="off" id="toggle-crashes"><span class="toggle-slider"></span></label>
       </div>
