@@ -23,6 +23,8 @@ def read_school(feature: dict) -> dict:
 
 
 def fetch(city: dict, source: dict, since: dt.date) -> tuple[list[dict], dict]:
-    """Return the public schools with an address in the city."""
+    """Return the public schools with an address in the city, without the ones the source excludes by name."""
     where = f"CITY = '{source['city']}' AND STATE = '{city['state']}'"
-    return [read_school(feature) for feature in query_geojson(ENDPOINT, where)], {"source": ENDPOINT}
+    schools = [read_school(feature) for feature in query_geojson(ENDPOINT, where)]
+    excluded = source.get("exclude", [])
+    return [school for school in schools if school["properties"]["name"] not in excluded], {"source": ENDPOINT}

@@ -1,6 +1,6 @@
 const City = (() => {
   const DEFAULT_ID = 'joplin';
-  const IDS = [DEFAULT_ID, 'springfield'];
+  const NAMES = { joplin: 'Joplin', springfield: 'Springfield' };
   const LOAD_TIMEOUT_MS = 15000;
 
   /** Fetches a file from this site as JSON, or rejects when it's missing or slow. */
@@ -12,8 +12,8 @@ const City = (() => {
 
   /** Returns the city named in a page address such as '?city=springfield', or Joplin when it names none we have. */
   function requestedId(search) {
-    const id = new URLSearchParams(search).get('city');
-    return IDS.includes(id) ? id : DEFAULT_ID;
+    const id = new URLSearchParams(search).get('city')?.toLowerCase();
+    return Object.hasOwn(NAMES, id) ? id : DEFAULT_ID;
   }
 
   /** Loads the settings of the city in the page address. */
@@ -55,20 +55,36 @@ const City = (() => {
     };
   }
 
-  /** Puts the city's words and links in the page, and removes the parts that need something the city doesn't have. */
+  /**
+   * Makes a page name and link to the requested city before its settings load. Until show runs, hides the
+   * parts that depend on the settings, so a page that can't load them doesn't describe Joplin instead.
+   */
+  function prepare() {
+    const id = requestedId(location.search);
+    if (id === DEFAULT_ID) return;
+    const name = NAMES[id];
+    document.documentElement.classList.add('is-city-pending');
+    document.querySelectorAll('[data-city]').forEach(el => { el.textContent = el.dataset.city === 'name' ? name : '…'; });
+    document.querySelectorAll('[data-keep-city]').forEach(el => { el.search = `?city=${id}`; });
+    document.querySelectorAll('[data-crash-file]').forEach(el => { el.href = `data/${id}/crashes.geojson`; });
+    const label = document.createElement('span');
+    label.className = 'brand-city';
+    label.textContent = name;
+    document.querySelector('.brand-tagline').after(label);
+    document.title = document.title.replace(' · ', ` · ${name} · `);
+  }
+
+  /** Puts the city's words in the page, and removes the parts that need something the city doesn't have. */
   function show(city) {
     const text = words(city);
     document.querySelectorAll('[data-needs]').forEach(el => { if (!city[el.dataset.needs]) el.remove(); });
     document.querySelectorAll('[data-city]').forEach(el => { el.textContent = text[el.dataset.city]; });
     document.querySelectorAll('[data-lane-link]').forEach(el => { el.href = city.laneSource.url; });
-    document.querySelectorAll('[data-crash-file]').forEach(el => { el.href = `data/${city.id}/crashes.geojson`; });
-    if (city.id === DEFAULT_ID) return;
-    document.querySelectorAll('[data-keep-city]').forEach(el => { el.search = `?city=${city.id}`; });
-    document.querySelector('.brand-tagline').append(` · ${city.name}`);
-    document.title = document.title.replace(' · ', ` · ${city.name} · `);
+    document.documentElement.classList.remove('is-city-pending');
   }
 
-  return { IDS, requestedId, load, loadData, countiesLabel, words, show };
+  return { DEFAULT_ID, NAMES, requestedId, load, loadData, countiesLabel, words, prepare, show };
 })();
 
+if (typeof document !== 'undefined') City.prepare();
 if (typeof module !== 'undefined' && module.exports) module.exports = City;

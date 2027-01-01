@@ -113,7 +113,7 @@ async function main() {
     ? new Date(gj.metadata.fetched).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
     : null;
   const dateNote = document.getElementById('data-date-note');
-  const noteTail = `${fmtNum(crashes.length)} ${city.name} crashes`;
+  const noteTail = `${fmtNum(crashes.length)} crashes`;
   dateNote.textContent = fetched ? `Data fetched ${fetched} · ${noteTail}` : noteTail;
 
   renderOverview(crashes, county);
@@ -585,6 +585,12 @@ const LANE_STYLES = {
   street:   { color: '#0d9488' },
 };
 
+/** Returns the legend text for the kinds of off-street lanes a city has. */
+function offStreetLabel(kinds) {
+  if (!kinds.has('sidewalk')) return 'Trails';
+  return kinds.has('trail') ? 'Trails and sidewalk lanes' : 'Sidewalk lanes';
+}
+
 async function initRiskMap(allCrashes) {
   const crashes = CrashStats.placed(allCrashes);
   const map = L.map('map-risk', { center: city.center, zoom: 12 });
@@ -603,7 +609,9 @@ async function initRiskMap(allCrashes) {
       sampleLinePointsIntoGrid(coords, facilityGrid);
     });
 
-    noteEl.textContent = `${fmtNum(lanes.length)} mapped bike lanes and trails shown`;
+    noteEl.textContent = `${fmtNum(lanes.length)} mapped bike lane and trail segments shown`;
+    const kinds = new Set(lanes.map(f => f.properties.kind));
+    document.getElementById('legend-off-street').textContent = offStreetLabel(kinds);
 
     showPlaces(crashes, (lat, lon) => facilityGrid.hasNeighborWithin(lat, lon, NEAR_LANE_M), map);
   } catch (err) {
@@ -695,7 +703,7 @@ function placesNote(count, { first, last }) {
   const far = `more than ${NEAR_LANE_M} meters (about 160 feet) from a mapped bike lane or trail`;
   if (!count) return `No places in ${city.name} had ${found} and mostly ${far}.`;
   return `${count} ${count === 1 ? 'place' : 'places'} in ${city.name} had ${found}. In each place, most of those crashes were ${far}. ` +
-    (count > MAX_PLACES ? `The ${MAX_PLACES} with the most crashes are listed. ` : 'The list is in order of the number of crashes. ') +
+    (count > MAX_PLACES ? `Only ${MAX_PLACES} are listed, starting with the most crashes. ` : 'The list is in order of the number of crashes. ') +
     'Choose a place to see it on the map.';
 }
 

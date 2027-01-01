@@ -54,12 +54,12 @@ function areBasemapsDrawn(count) {
 /** Returns the address of a page that shows this city. */
 function pageUrl(siteUrl, file, city) {
   const url = new URL(file, siteUrl);
-  if (city.id !== City.IDS[0]) url.searchParams.set('city', city.id);
+  if (city.id !== City.DEFAULT_ID) url.searchParams.set('city', city.id);
   return url.href;
 }
 
 async function openPage(browser, pageName, { city, prepare, waitMs }) {
-  const name = city.id === City.IDS[0] ? pageName : `${city.name} ${pageName}`;
+  const name = city.id === City.DEFAULT_ID ? pageName : `${city.name} ${pageName}`;
   const page = await browser.newPage({ viewport: { width: 1300, height: 900 } });
   page.setDefaultTimeout(waitMs);
   const problems = [];
@@ -179,7 +179,7 @@ async function checkDataAge(siteUrl, { city, now, waitMs }) {
  * prepare runs on each page before it loads.
  */
 async function checkSite(browser, siteUrl, {
-  cityIds = City.IDS, prepare = async () => {}, now = Date.now(), waitMs = DEFAULT_WAIT_MS,
+  cityIds = Object.keys(City.NAMES), prepare = async () => {}, now = Date.now(), waitMs = DEFAULT_WAIT_MS,
 } = {}) {
   const results = [];
   for (const id of cityIds) {

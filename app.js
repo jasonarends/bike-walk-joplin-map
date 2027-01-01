@@ -98,10 +98,10 @@ function escapeHtml(s) {
 
 function makePopup(typeLabel, typeClass, body, badges = []) {
   const b = badges.filter(Boolean).map(x => `<span class="popup-badge">${escapeHtml(x)}</span>`).join('');
-  const safeBody = body ? escapeHtml(body) : 'No description provided.';
+  const comment = body === undefined ? '' : `<div class="popup-comment">${body ? escapeHtml(body) : 'No description provided.'}</div>`;
   return `<div class="popup-inner">
     <div class="popup-type ${typeClass}">${escapeHtml(typeLabel)}</div>
-    <div class="popup-comment">${safeBody}</div>
+    ${comment}
     ${b ? `<div class="popup-meta">${b}</div>` : ''}
   </div>`;
 }
@@ -183,7 +183,7 @@ async function loadCityBikeLanes() {
     const { name, kind, details } = f.properties;
     const { title, badge, style } = LANE_KINDS[kind];
     L.polyline(geoJsonCoordsToLatLng(f.geometry), { ...style, weight: 4, opacity: 0.9 })
-      .bindPopup(makePopup(title, 'type-infra', name ?? 'Unnamed', [badge, ...details]), { maxWidth: 280 })
+      .bindPopup(makePopup(title, 'type-infra', name ?? undefined, [badge, ...details]), { maxWidth: 280 })
       .addTo(group);
   });
   showLayer('infra', group);

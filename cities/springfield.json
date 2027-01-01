@@ -47,10 +47,11 @@
     },
     "schools": {
       "adapter": "nces_schools",
-      "city": "SPRINGFIELD"
+      "city": "SPRINGFIELD",
+      "exclude": ["MOCA-S", "MOCAP Attendance Center"]
     }
   },
-  "laneSource": {"name": "City of Springfield GIS", "url": "https://services1.arcgis.com/aOss8CrQf3pARS5q/arcgis/rest/services/On_Street_Bike_Routes/FeatureServer", "edition": "2026 inventory", "note": "It includes marked bike lanes and open greenway trails. Signed bike routes and streets with shared-lane markings aren’t counted as lanes."},
+  "laneSource": {"name": "City of Springfield GIS", "url": "https://gisdata-cosmo.opendata.arcgis.com/", "edition": "current map layers", "note": "It includes marked bike lanes and open greenway trails. Signed bike routes and streets with shared-lane markings aren’t counted as lanes."},
   "propertyDamageDrop": {"asOf": "January 2027", "in2023": 3421, "in2024": 978},
   "placesChecked": "January 2027"
 }

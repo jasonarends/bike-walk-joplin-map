@@ -24,12 +24,13 @@ test('loadData reads the city’s own file and rejects an empty one', async t =>
 
 test('every city file can be chosen in the browser', () => {
   const files = fs.readdirSync(CITIES).map(file => path.basename(file, '.json'));
-  assert.deepEqual([...City.IDS].sort(), files.sort());
+  assert.deepEqual(Object.keys(City.NAMES).sort(), files.sort(), 'Add each city file’s ID and name to NAMES in city.js');
+  for (const [id, name] of Object.entries(City.NAMES)) assert.equal(name, readCity(id).name);
 });
 
 test('requestedId takes a city we have from the page address, and Joplin otherwise', () => {
-  assert.equal(City.requestedId('?city=springfield'), 'springfield');
-  for (const search of ['', '?city=', '?city=atlantis', '?city=../data/joplin', '?city=Springfield']) {
+  for (const search of ['?city=springfield', '?city=Springfield']) assert.equal(City.requestedId(search), 'springfield');
+  for (const search of ['', '?city=', '?city=atlantis', '?city=../data/joplin', '?city=constructor']) {
     assert.equal(City.requestedId(search), 'joplin');
   }
 });
@@ -41,6 +42,14 @@ test('the text in the pages matches the Joplin settings, so it doesn’t change 
     const spans = [...html.matchAll(/data-city="(\w+)">([^<]*)</g)];
     assert.ok(spans.length > 0);
     for (const [, key, text] of spans) assert.equal(text, words[key], `${file}: ${key}`);
+  }
+});
+
+test('every city has text for each word', () => {
+  for (const id of Object.keys(City.NAMES)) {
+    for (const [key, text] of Object.entries(City.words(readCity(id)))) {
+      assert.ok(text && !/undefined|NaN/.test(text), `${id}: ${key} is ${text}`);
+    }
   }
 });
 

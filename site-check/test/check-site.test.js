@@ -282,6 +282,45 @@ for (const [file, isReady] of Object.entries(READY)) {
   });
 }
 
+const FAILURES = {
+  'the map library is blocked': ['./', block('**/leaflet@*/dist/leaflet.js'), 'The map couldn’t load'],
+  'the map settings are missing': ['./', answer('**/cities/springfield.json', { status: 404, body: '' }), 'The map couldn’t load'],
+  'the dashboard settings are missing': ['dashboard.html', answer('**/cities/springfield.json', { status: 404, body: '' }), 'The crash numbers couldn’t load'],
+  'the data page settings are missing': ['methodology.html', answer('**/cities/springfield.json', { status: 404, body: '' }), 'The current numbers couldn’t load'],
+};
+
+for (const [failure, [file, prepare, message]] of Object.entries(FAILURES)) {
+  test(`stays on Springfield when ${failure}`, async () => {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(15000);
+    await prepare(page);
+    await page.goto(new URL(`${file}?city=springfield`, siteUrl).href);
+    await page.getByRole('alert').filter({ hasText: message }).waitFor();
+    assert.doesNotMatch((await page.locator('body').innerText()).replaceAll('Bike Walk Joplin', ''), /Joplin|Jasper|Newton|JATSO/i);
+    const links = await page.locator('[data-keep-city]').evaluateAll(all => all.map(link => link.search));
+    assert.ok(links.length > 0 && links.every(search => search === '?city=springfield'), links.join());
+    await page.close();
+  });
+}
+
+test('names the city on a phone, and leaves out what its data doesn’t have', async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  page.setDefaultTimeout(15000);
+  await page.goto(new URL('?city=springfield', siteUrl).href);
+  await page.waitForFunction(() => layerState.infra === 'ready');
+  assert.ok(await page.locator('#app-header').getByText('Springfield').isVisible());
+  const popups = await page.evaluate(() => layerGroups.infra.getLayers().map(layer => layer.getPopup().getContent()));
+  assert.ok(popups.length > 0 && !popups.some(html => /Unnamed|No description/.test(html)));
+  for (const file of ['dashboard.html', 'methodology.html', './']) {
+    await page.goto(new URL(`${file}?city=springfield`, siteUrl).href);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `${file} is too wide`);
+  }
+  await page.goto(new URL('dashboard.html?city=springfield', siteUrl).href);
+  await page.click('[data-tab="risk"]');
+  await page.waitForFunction(() => document.getElementById('legend-off-street').textContent === 'Trails');
+  await page.close();
+});
+
 test('reports can’t be added to a city that doesn’t take them', async () => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   page.setDefaultTimeout(15000);
