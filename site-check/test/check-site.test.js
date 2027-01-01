@@ -297,6 +297,7 @@ for (const [failure, [file, prepare, message]] of Object.entries(FAILURES)) {
     await page.goto(new URL(`${file}?city=springfield`, siteUrl).href);
     await page.getByRole('alert').filter({ hasText: message }).waitFor();
     assert.doesNotMatch((await page.locator('body').innerText()).replaceAll('Bike Walk Joplin', ''), /Joplin|Jasper|Newton|JATSO/i);
+    assert.equal(await page.locator('a[href*="joplingis"]').count(), 0);
     const links = await page.locator('[data-keep-city]').evaluateAll(all => all.map(link => link.search));
     assert.ok(links.length > 0 && links.every(search => search === '?city=springfield'), links.join());
     await page.close();

@@ -67,6 +67,7 @@ const City = (() => {
     document.querySelectorAll('[data-city]').forEach(el => { el.textContent = el.dataset.city === 'name' ? name : '…'; });
     document.querySelectorAll('[data-keep-city]').forEach(el => { el.search = `?city=${id}`; });
     document.querySelectorAll('[data-crash-file]').forEach(el => { el.href = `data/${id}/crashes.geojson`; });
+    document.querySelectorAll('[data-lane-link]').forEach(el => el.removeAttribute('href'));
     const label = document.createElement('span');
     label.className = 'brand-city';
     label.textContent = name;
